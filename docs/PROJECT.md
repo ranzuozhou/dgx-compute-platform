@@ -62,6 +62,8 @@ Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境�
 
 **治理参数**　`{"hosting":"github","governance":"full","model":"github-flow","issues":"yes","pullRequests":"yes","ci":"yes","requiredChecks":"yes","mergeMethod":"merge"}`
 
+**仓库策略**　`{"repository":"github.com/ranzuozhou/dgx-compute-platform","workspace":"dgx-compute-platform","targets":{"main":{"approvals":0,"checks":[{"context":"DGB static and offline","integration_id":15368,"event":"pull_request","workflow":".github/workflows/dgb.yml@28fcc90fa8393f8b24ab1b302b1fc256c725ee0b"}]}}}`
+
 1. **主线与任务。** GitHub Flow 只保留长期分支 `main`。从已核实的主线提交创建短期任务分支。DGB 以真实编号命名 `feature/<Issue>-dgx-governance-bootstrap`，唯一主 PR 回到 `main`，采用 Merge commit。紧急修复走 `fix/`。不设 `develop`、独立发布线或审查分支。
 2. **首次公开。** 种子仅含获准的最小基线与必要入口。先独立审查准确候选的去标识结果，再由 Owner 单独确认目标、可见性、公开范围与准确提交。候选改变须重核。不能安全公开时保持未公开。种子例外不得用于后续直推。
 3. **CI 与保护。** GitHub-hosted 执行最小静态和离线入口检查。以真实运行确定检查名、可信应用 ID、事件和工作流版本。必要时由获准种子触发首轮检查，再核实 PR 事件。核对实际套餐、权限、现有规则及叠加保护，经差异批准和写入授权后回读 `main` 的有效 Rulesets。强制 PR、严格同步、必需 CI、解决全部讨论，禁止删除与强推。个人模式平台必需人工批准数为 0，仍须同版独审、独验通过且无阻断意见。
