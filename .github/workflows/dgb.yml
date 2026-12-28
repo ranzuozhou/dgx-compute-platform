@@ -35,7 +35,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '\A[0-9a-f]{40}\z' -or !$head.Equals($env:GITHUB_SHA)) {
             throw 'Unexpected checkout'
           }
-          $digest = 'cc2f70c48c91b72983c48ff5bcf782f21eb77f62269a298a08716158a81e4020'
+          $digest = 'c51fc1ce1927aa7efc4bbcab3af92ce656a0f83b377b0cef981afe279ae2f466'
           $names = 'project', 'navigation', 'ignoreRules', 'index', 'committed', 'pathCases', 'fixture'
           foreach ($scenario in 'success', 'failure') {
             $raw = node scripts/verify.mjs $scenario
@@ -71,3 +71,32 @@ jobs:
             Write-Output $raw
           }
           exit 0
+      - name: Verify SCS offline contract
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $raw = node scripts/verify.mjs scs-offline
+          if ($LASTEXITCODE -ne 0 -or $raw -isnot [string]) { throw 'SCS self-test failed' }
+          $report = $raw | ConvertFrom-Json
+          if ($report.workId -cne 'SCS' -or $report.mode -cne 'offline' -or
+              $report.head -cne $env:GITHUB_SHA -or $report.ok -isnot [bool] -or !$report.ok -or
+              $report.exitCode -ne 0 -or $report.physicalInstanceVerified -ne $false) {
+            throw 'Unexpected SCS offline report'
+          }
+          $required = 'success','missing_port','invalid_port','ci_forbidden','unavailable',
+            'not_ready','redirect_refused','authentication_refused','invalid_json','model_missing',
+            'invalid_request','timeout','model_mismatch','missing_content','answer_mismatch'
+          foreach ($name in $required) {
+            if (@($report.cases | Where-Object name -CEQ $name).Count -ne 1) {
+              throw "Missing or duplicated SCS case $name"
+            }
+          }
+          foreach ($case in $report.cases) {
+            if ($case.passed -isnot [bool] -or !$case.passed -or
+                $case.exitCode -ne $case.expectedExitCode -or
+                ($case.exitCode -eq 0) -ne ($case.name -ceq 'success')) {
+              throw "Unexpected SCS case $($case.name)"
+            }
+          }
+          Write-Output $raw

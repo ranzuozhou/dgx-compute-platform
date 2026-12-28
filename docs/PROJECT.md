@@ -1,6 +1,6 @@
 # DGX Compute Platform（DCP）· 项目定义
 
-**定义基线 V0.1-RC1　｜　2026-12-28　｜　DGB 已交付　｜　SCS 阶段二 · V0.3 送审**
+**定义基线 V0.1-RC1　｜　2026-12-28　｜　DGB 已交付　｜　SCS 阶段三 · V0.3 已审定**
 
 Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DGB-dgx-governance-bootstrap/PLAN.md#接受基线)。DGB 工程底座已交付，[PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`，[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。第 1 节的旧项目查证记录属于定义阶段。
 
@@ -8,8 +8,8 @@ Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DG
 |---|---|
 | 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | [SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段二。Owner 已选择复用现有 Nemotron 共享推理服务，按逻辑文件树登记现有目录和挂载，不迁移文件。 |
-| 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。V0.3 全文及验收条件修订待审，阶段三尚未获批。 |
+| 当前工作 | [SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段三。Owner 已选择复用现有 Nemotron 共享推理服务，按逻辑文件树登记现有目录和挂载，不迁移文件。 |
+| 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。Owner 于 2026-12-28 17:55:52（UTC+8）审定 V0.3 和修订后的 AC01–07，批准验证既有实例。 |
 | 定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
 
@@ -34,7 +34,7 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 ## 2. 本阶段纳入的需求
 
-SCS 阶段二已完成一次只读盘点。当前按[需求基线](../plans/SCS-shared-compute-services/INTENT.md)记录 Owner 的选择，提交 V0.3 [方案与验收条件](../plans/SCS-shared-compute-services/DESIGN.md)及[实施计划](../plans/SCS-shared-compute-services/PLAN.md)供审定。阶段三和任何后续 DGX 操作均须另核[授权依据](#授权依据)。
+按[需求基线](../plans/SCS-shared-compute-services/INTENT.md)、[验收条件](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)和[实施计划](../plans/SCS-shared-compute-services/PLAN.md)接管现有实例。AC01 回执已独立复核，Owner 确认个人本地消费范围，许可依据见[阶段二放行依据](../plans/SCS-shared-compute-services/PLAN.md#阶段二放行依据)。本次不分发模型或对外开放服务。
 
 **DGB 已交付节点（历史）**
 
@@ -49,7 +49,7 @@ SCS 阶段二已完成一次只读盘点。当前按[需求基线](../plans/SCS-
 
 ### 工程环境与协作
 
-Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境。DGX Spark（Linux ARM64）是 SCS 的目标服务端。Main 盘点时，Docker 报告现有 Nemotron 容器为 `healthy`。真实 HTTP 调用、转发和恢复均未验证。两端通过 HTTP 契约隔离，当前无跨架构镜像构建要求。
+Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境。DGX Spark（Linux ARM64）是 SCS 的目标服务端。Main 盘点时，Docker 报告现有 Nemotron 容器为 `healthy`。HTTP、转发和可恢复性分项留证。Docker 状态不能代替真实请求。两端通过 HTTP 契约隔离，当前无跨架构镜像构建要求。
 
 | 责任方 | 职责与独立性 |
 |---|---|
@@ -82,7 +82,7 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 
 - [README](../README.md) 与 [AGENTS](../AGENTS.md) 指向本文件和[工程宪法草案](CONSTITUTION.md)，分别维护阶段选择与长期原则。Agent 从 AGENTS 定位固定版规则和 Skill。实例、配置和证据留在目标侧。
 - 简单任务记录在 Issue。复杂工作按 `plans/<Work-ID>-<slug>/` 维护唯一工作目录。DGB 经批准纳入 DESIGN、PLAN，按需引用 INTENT、SPEC 或 REPORT。[DGB 计划](../plans/DGB-dgx-governance-bootstrap/PLAN.md)关联实际 Issue 和 PR。Main 通过受控索引交接批次与回执。无材料不建空目录。
-- Windows 工作树提供一个受控验收入口。DGB 仅接收离线合成用例，输出可复核报告与退出码。SCS 在取得授权后另行实现真实动态检查。
+- Windows 工作树提供一个受控验收入口。DGB 仅接收离线合成用例，输出可复核报告与退出码。SCS 在[同一入口](../README.md#共享服务验证)分离离线自测和获准的真实检查。
 
 ### 工程资产中心（EAC）
 
@@ -102,7 +102,7 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 
 | 资源别名 | 类型 | 环境 | 用途 | 负责方 | 必要参数清单（仅名称） | 配置正本引用 | 凭据说明引用 | 登记状态 |
 |---|---|---|---|---|---|---|---|---|
-| DGX | Linux 服务器 | Linux ARM64 | SCS 共享算力服务 | Owner | 地址或位置引用、端口或服务标识、连接方式说明 | Owner 本机受控连接说明 | [SMG 授权依据](#授权依据) | 已登记，Owner 已确认配置，单次 SSH 只读盘点已完成 |
+| DGX | Linux 服务器 | Linux ARM64 | SCS 共享算力服务 | Owner | 地址或位置引用、端口或服务标识、连接方式说明 | Owner 本机受控连接说明 | [SMG 授权依据](#授权依据) | 已登记，Owner 已确认配置，初次只读盘点完成，后续按具名授权执行 |
 
 ### 授权依据
 
@@ -114,14 +114,14 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 | Windows / Git / Codex | Dot 与 Main 核对项目关联及角色，Implementation 在指定工作树内提交 | 项目关联、隔离工作树和本地提交已核实。提交前仍核对身份归属、忽略规则与完整索引。 |
 | GitHub / Git | Owner 管理仓库权限，Main 按委托办理平台操作 | DGB 已合并并关单。SCS 已登记 Issue #3，推送、保护变更、合并、关单逐项核准。 |
 | GitHub Actions / job | GitHub 托管作业使用平台原生令牌，限定 `contents: read`，不保留检出凭据 | 已有真实 PR 检查记录。每版重核检查来源、事件及提交。 |
-| Local EAC | Owner 管理绑定，Main 交接索引，独立方读回 | 已绑定，有指定批次封存和独立读回依据。新写另核范围、权限和容量。 |
-| 外部资源访问 | Owner 仅授权 Main 对 [DGX](#远程资源登记)进行一次只读盘点。 | 2026-12-28，Owner 已确认本机配置。Main 使用 Windows 原生 SSH，严格校验主机密钥，以普通账户完成盘点。该次委托已用完，任何后续 DGX 操作均须另核授权。 |
+| Local EAC | Owner 管理绑定，Main 交接索引，独立方读回 | 已绑定，有指定批次封存和独立读回依据。新写另核范围、权限和容量。Owner 仅对本轮 SCS 接受父目录替换或删除风险，限本地脱敏材料，不改权限。 |
+| 外部资源访问 | Owner 管理 Windows 原生 OpenSSH 身份、可信主机记录与目标引用。普通账户，严格校验，禁止提权。 | 2026-12-28 初次只读盘点委托已结束。本轮 Owner 另行授权 Main 核查和 Validation 独立复验 [DGX](#远程资源登记)，限低负载只读校验权重与恢复依赖、短时本机回环转发及个人本地 HTTP 验证。结束、撤回或范围变化即失效。 |
 
 本机凭据、必要的 `.env`、变体及备份排除出 Git。仅使用无值引用和隔离合成数据，不索取或记录秘密值、片段、值摘要、私人账户及内部拓扑。不新增加密或异地备份机制。疑似泄露时停止提交与传播，保留现场交 Owner 处置并复验。
 
 ## 4. 验收依据与当前基线
 
-SCS-AC01–07 的 V0.3 修订见 [SCS 方案的验收清单](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)，待 Owner 审定。下表仅保留 DGB 的验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。历史验证仅覆盖相应版本。
+SCS-AC01–07 的 V0.3 修订见 [SCS 方案的验收清单](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)，Owner 已审定。下表仅保留 DGB 的验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。历史验证仅覆盖相应版本。
 
 | ID | 验收目标 | 通过条件与必备证据 |
 |---|---|---|

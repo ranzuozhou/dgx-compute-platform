@@ -1,4 +1,4 @@
-// DGB only. No service address, file input, network client or report directory.
+// DGB and SCS share one entry point. Only explicit scs-live may use HTTP.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
@@ -6,13 +6,13 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
-const expectedProject = 'cc2f70c48c91b72983c48ff5bcf782f21eb77f62269a298a08716158a81e4020'
+const expectedProject = 'c51fc1ce1927aa7efc4bbcab3af92ce656a0f83b377b0cef981afe279ae2f466'
 const task = 'plans/DGB-dgx-governance-bootstrap/PLAN.md'
 
-function git(args, input) {
+function git(args, input, env = process.env) {
   return execFileSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
     cwd: root, input, encoding: 'utf8', stdio: 'pipe', windowsHide: true,
-    env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' }
+    env: { ...env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' }
   })
 }
 
@@ -97,15 +97,45 @@ function verify(scenario) {
   return { scenario, head, projectSha256, checks, ok, exitCode: ok ? 0 : 1 }
 }
 
-let result
-if (process.argv.length !== 3 || !['success', 'failure'].includes(process.argv[2])) {
-  result = { ok: false, exitCode: 2, error: 'expected success or failure' }
-} else {
+function dgb(scenario) {
+  if (process.argv.length !== 3 || !['success', 'failure'].includes(scenario)) {
+    return { ok: false, exitCode: 2, error: 'expected success or failure' }
+  }
   try {
-    result = verify(process.argv[2])
+    return verify(scenario)
   } catch {
-    result = { ok: false, exitCode: 2, error: 'cannot verify local Git tree or required files' }
+    return { ok: false, exitCode: 2, error: 'cannot verify local Git tree or required files' }
   }
 }
-console.log(JSON.stringify({ workId: 'DGB', mode: 'offline', ...result }))
+
+async function scs(mode) {
+  const started = performance.now()
+  const report = {
+    workId: 'SCS', mode, head: null, startedAt: new Date().toISOString(),
+    physicalInstanceVerified: false
+  }
+  try {
+    // No service configuration or credentials are needed to identify this checkout.
+    const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GIT_ALLOW_PROTOCOL: 'none' }
+    const revision = git(['rev-parse', '--show-toplevel', '--verify', 'HEAD'], undefined, env)
+    const [top, head] = revision.trimEnd().split(/\r?\n/)
+    if (realpathSync(top) !== root || !/^[a-f0-9]{40}$/.test(head)) throw Error()
+    report.head = head
+    if (process.argv.length !== 3) {
+      Object.assign(report, { ok: false, exitCode: 2, error: 'unexpected_arguments' })
+    } else {
+      const { run } = mode === 'offline' ? await import('./scs-offline.mjs') : await import('./scs.mjs')
+      Object.assign(report, await run())
+    }
+  } catch {
+    Object.assign(report, { ok: false, exitCode: 2, error: 'verification_failed' })
+  }
+  return { ...report, elapsedMs: Math.round(performance.now() - started) }
+}
+
+const command = process.argv[2]
+const result = ['scs-offline', 'scs-live'].includes(command)
+  ? await scs(command.slice(4))
+  : { workId: 'DGB', mode: 'offline', ...dgb(command) }
+console.log(JSON.stringify(result))
 process.exitCode = result.exitCode
