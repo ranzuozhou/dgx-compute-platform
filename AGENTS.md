@@ -25,7 +25,8 @@ if ($LASTEXITCODE -ne 0) { throw '检查目标文档引用' }
 
 ## DGB 操作边界
 
-- 只运行[离线入口](README.md#从工作树复验)及获准的本地核对。DGX 仅保留既有被动登记。禁止发现或读取连接配置、接触真实服务、迁入旧仓资料或启动 SCS。
+- DGB 对应 [Issue #1](https://github.com/ranzuozhou/dgx-compute-platform/issues/1) 与 [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2)。当前任务分支为 `feature/1-dgx-governance-bootstrap`，以 `Refs: #1` 关联，避免自动关单。按[接受基线](plans/DGB-dgx-governance-bootstrap/PLAN.md#接受基线)分别核验原件和现行修订。
+- [Windows 验收入口](README.md#从工作树复验)与 CI 中的验收用例仅使用离线合成数据。GitHub 托管检查、PR、规则核对及 Local EAC 操作按各自委托和权限执行。Main 协调平台操作并受控交接证据索引。DGX 仅保留既有被动登记，不发现或读取连接配置，不访问真实服务、迁入旧仓资料或启动 SCS。
 - 在每棵工作树分别用 `git check-ignore -v --no-index` 核对项目排除来源。先查索引和 HEAD 中的路径，再检查全部拟提交差异和身份归属。不得读取或输出秘密。发现疑似敏感项即停止相关提交与传播，保留现场交 Owner 处理，不自动清索引或改写历史。
-- 不把私人路径、账户、凭据、受控回执、日志或正式证据写入 Git。公开前由 Review 对准确候选独立核对去标识结果，Owner 另行核准目标、可见性、范围和提交。平台写入、保护、合并与关单分别核对授权。
+- 不把私人路径、账户、凭据、受控回执、日志或正式证据写入 Git。首次公开的审查和许可仅覆盖当时的准确候选。后续变更逐版复核去标识结果，平台写入、保护变更、合并与关单分别核对授权。
 - 实施者交回完整提交、实际输入、退出码、结果和未测项。Review 与 Validation 独立签回同一候选。Main 复核，Owner 决定接受。

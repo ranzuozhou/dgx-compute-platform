@@ -1,15 +1,15 @@
 # DGX Compute Platform（DCP）· 项目定义
 
-**V0.1-RC1　｜　2026-12-28　｜　SPE 0.01　｜　待 Owner 审定**
+**定义基线 V0.1-RC1　｜　2026-12-28　｜　DGB 工程治理修订　｜　待交付**
 
-本次请 Owner 审定 DCP 定位、DGB 与 SCS 的分工、工程选择、非目标及 AC01–AC07。当前仅固定送审版本，未进入 1.01。
+Owner 已接受 0.01 定义原件。本次原位修订记录仓库、协作、权限与证据保全的实施状态，沿用原业务范围和 AC01–AC07。第 1 节的旧项目查证记录属于定义阶段。定义接受与本次交付分开核定，见[接受基线与复核方法](../plans/DGB-dgx-governance-bootstrap/PLAN.md#接受基线)。
 
 | 项目属性 | 定义 |
 |---|---|
 | 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | DGB（DGX Governance Bootstrap）是首个 Work ID，覆盖新项目启动和首个工程交付闭环。本轮仅交付 0.01 的定义候选。 |
-| 基线用途 | 确认后用于 DCP 项目启动和 DGB 交付。SCS 的技术方案与验收另定。 |
+| 当前工作 | DGB（DGX Governance Bootstrap）是首个 Work ID，覆盖新项目启动和首个工程交付闭环。Issue #1 由唯一主 PR #2 承接，尚未合并、关单。 |
+| 基线用途 | DCP 项目启动和 DGB 交付共用已接受的定义。SCS 的技术方案与验收另定。 |
 | 定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
 
@@ -36,7 +36,7 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 | 节点 | 必交结果与判断依据 |
 |---|---|
-| **0.01 项目定义** | 将本文件准确全文、固定 SPE 版本、字节摘要与剩余限制提交 Owner。以对同一份可取回文件的明确接受记录完成定义。当前停于送审。 |
+| **0.01 项目定义** | Owner 已接受 V0.1-RC1 的准确全文、固定 SPE 版本、字节摘要与适用限制。原件保存在独立的历史提交中。 |
 | **1.01 工作空间与关联** | 按有效授权核准新容器、仓库与工作树，在执行树内安放确认版。达到 `workspace-ready` 后核对 Codex 真实关联与自然启动记录，一致才记 `association-verified`。 |
 | **2.01 能力核实与 2.02 工程初始化** | 由目标 Main 核实工具、身份、权限、平台条件与分工，接入唯一正本、最小 CI、有效保护、离线入口、被动登记和 Local EAC。缺证项保持未完成。 |
 | **首个任务与收尾** | 使用真实 DGB Issue 和主 PR 检验交付流程。向 Owner 交付已回读的主线版本、独立审验回执、可取回的正式证据、SCS 输入及工作级复盘表。按 AC01–AC07 判断。 |
@@ -54,41 +54,41 @@ Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境�
 | Main / Implementation | Main 在目标项目统一调度、核实版本与证据并签收。Implementation 在获准工作树内实施、自查和修复。 |
 | Review / Validation | 两者均不参与实施。Review 审查实际差异，Validation 从目标入口复验成品，对同一候选独立签回。Main、自查和 CI 均不能代签。 |
 
-按 DGB 计划，目标项目拟设 Main、Implementation、Review、Validation 各一个。优先复用符合条件的会话。需新建时，按 DGB 计划由 Owner 在正确关联的客户端尽量一次初始化四个 Full Access 角色，含 Main。Dot 核实角色与实际权限，Main 按 Work ID 申请内部通信许可。通信许可、工具权限与业务委托分别核对。定义会话不承担实施角色。
+DGB 已按上述分工设置 Main、Implementation、Review 和 Validation。Dot 核实角色与实际权限，Main 按 Work ID 调度。通信许可、工具权限与业务委托分别核对。定义会话不承担实施角色。
 
 ### 版本控制与交付
 
-采用 Git + GitHub 托管、裸仓库与关联工作树、完善治理（`hosting=github`、`workspace=bare`、`governance=full`）。个人新仓拟公开，准确所有者、仓库身份和可见性待核准。项目容器内的 `.bare`、`main` 工作树与任务工作树分开。实际主机与绝对路径留在受控交接记录。
+采用 Git + GitHub 托管、裸仓库与关联工作树、完善治理（`hosting=github`、`workspace=bare`、`governance=full`）。[个人公开仓库](https://github.com/ranzuozhou/dgx-compute-platform)采用 GitHub Flow。裸仓库、主线工作树与任务工作树各自隔离。
 
 **治理参数**　`{"hosting":"github","governance":"full","model":"github-flow","issues":"yes","pullRequests":"yes","ci":"yes","requiredChecks":"yes","mergeMethod":"merge"}`
 
 **仓库策略**　`{"repository":"github.com/ranzuozhou/dgx-compute-platform","workspace":"dgx-compute-platform","targets":{"main":{"approvals":0,"checks":[{"context":"DGB static and offline","integration_id":15368,"event":"pull_request","workflow":".github/workflows/dgb.yml@28fcc90fa8393f8b24ab1b302b1fc256c725ee0b"}]}}}`
 
-1. **主线与任务。** GitHub Flow 只保留长期分支 `main`。从已核实的主线提交创建短期任务分支。DGB 以真实编号命名 `feature/<Issue>-dgx-governance-bootstrap`，唯一主 PR 回到 `main`，采用 Merge commit。紧急修复走 `fix/`。不设 `develop`、独立发布线或审查分支。
+1. **主线与任务。** 只保留长期分支 `main`。从已核实的主线提交创建短期任务分支。DGB 使用 `feature/1-dgx-governance-bootstrap`，唯一主 PR 回到 `main`，合并方式为 Merge commit。紧急修复走 `fix/`。不设 `develop`、独立发布线或审查分支。
 2. **首次公开。** 种子仅含获准的最小基线与必要入口。先独立审查准确候选的去标识结果，再由 Owner 单独确认目标、可见性、公开范围与准确提交。候选改变须重核。不能安全公开时保持未公开。种子例外不得用于后续直推。
 3. **CI 与保护。** GitHub-hosted 执行最小静态和离线入口检查。以真实运行确定检查名、可信应用 ID、事件和工作流版本。必要时由获准种子触发首轮检查，再核实 PR 事件。核对实际套餐、权限、现有规则及叠加保护，经差异批准和写入授权后回读 `main` 的有效 Rulesets。强制 PR、严格同步、必需 CI、解决全部讨论，禁止删除与强推。个人模式平台必需人工批准数为 0，仍须同版独审、独验通过且无阻断意见。
 4. **授权与交付。** 普通低风险工作可在立项时分别委托合并、关单，记录对象、环境、范围、接受条件和失效条件。缺任一委托则暂停对应动作，防止提前自动关单。目标、权限、风险、范围或保护变化时重核。推送、保护写入、发布和不可逆清理另核授权。合并前核实实际 head、base、受检提交与全部门禁，合并后独立回读主线、CI 和证据。
 5. **交付限制。** 不接入 Gitee 双推、Harbor、自托管 Runner、自动部署或定时调度。GitHub Actions 不访问 DGX。平台能力不足、来源不明或保护未生效时保留阻塞，不降级必需检查。
 
-核实仓库身份和真实检查来源后，按固定版 `supporting-library/examples/git-workspace/rulesets.md` 在本文件补齐仓库策略，重新核定版本。当前未生成可执行策略。
+`main` 已配置规则集 **Protect main**（ID `30683069`），必需检查为 `DGB static and offline`，来源为 GitHub App `15368`。上方策略按固定 SPE 的 `supporting-library/examples/git-workspace/rulesets.md` 登记。`workflow` 固定记录首次成功 PR 检查的文件路径与 Git blob，不随本文件的校验摘要更新。每次放行另核实际受检提交、工作流版本、检查来源和有效保护，见[历史运行与交付条件](../plans/DGB-dgx-governance-bootstrap/PLAN.md#范围与交接)。
 
 ### 正本与验收入口
 
 固定版 SPE 是唯一通用工程规范。按该版 `standards/documentation/README.md`、`standards/version-control/workspace-policy.md`、`standards/collaboration/README.md`、`standards/execution/secrets-management.md`、`standards/documentation/local-assets.md` 与 `standards/documentation/engineering-assets.md` 裁剪接入。
 
-- 正式纳管时从 `README.md` 和 `AGENTS.md` 引用 `docs/PROJECT.md` 与 `docs/CONSTITUTION.md`，分别维护阶段选择与长期原则。Agent 从 `AGENTS.md` 定位固定版规则和 Skill。实例、配置和证据留在目标侧。
-- 简单任务记录在 Issue。复杂工作按 `plans/<Work-ID>-<slug>/` 维护唯一工作目录。DGB 经批准纳入 DESIGN、PLAN，按需引用 INTENT、SPEC 或 REPORT。任务索引关联实际 Issue、PR、批次和回执。无材料不建空目录。
+- [README](../README.md) 与 [AGENTS](../AGENTS.md) 指向本文件和[工程宪法草案](CONSTITUTION.md)，分别维护阶段选择与长期原则。Agent 从 AGENTS 定位固定版规则和 Skill。实例、配置和证据留在目标侧。
+- 简单任务记录在 Issue。复杂工作按 `plans/<Work-ID>-<slug>/` 维护唯一工作目录。DGB 经批准纳入 DESIGN、PLAN，按需引用 INTENT、SPEC 或 REPORT。[DGB 计划](../plans/DGB-dgx-governance-bootstrap/PLAN.md)关联实际 Issue 和 PR。Main 通过受控索引交接批次与回执。无材料不建空目录。
 - Windows 工作树提供一个受控验收入口。DGB 仅接收离线合成用例，输出可复核报告与退出码。SCS 在取得授权后另行实现真实动态检查。
 
 ### 工程资产中心（EAC）
 
-**存储位置**　已选择 Local。仅确认存储方式，尚未核准根别名或实际绑定。
+**存储位置**　Local，项目专属根 `DCP-LOCAL` 已绑定。
 
-**EAC 位置参数**　`{"assetStorage":"local","rootAlias":null,"confirmed":true}`
+**EAC 位置参数**　`{"assetStorage":"local","rootAlias":"DCP-LOCAL","confirmed":true}`
 
-**配置来源引用**　Owner 管理的本机 DCP 专属根绑定记录，待核定。优先复用容器内已合格的专属树外根，否则建议 `<project-container>/_engineering-assets/`，与 `.bare`、`main` 和任务工作树同级。实际路径和权限配置留在本机受控位置。
+**配置来源引用**　Owner 管理的 DCP 专属绑定记录。实际路径和权限配置仅留本机受控位置。Main 保管执行索引并向独立复验者受控交接。已封存批次及其覆盖版本见 [Local EAC 读回](../plans/DGB-dgx-governance-bootstrap/PLAN.md#local-eac-读回)。父目录权限优化留待后续迭代。
 
-首次有获准材料时，核实项目边界、磁盘、根读写权限、父目录删除或替换风险、容量预算及余量。不得与 Git 管理区、工作树、待回收区或其他项目相互包含。条件不明或空间不足则暂停新写。批准后按需建根。
+每次新写前核实项目边界、磁盘、根读写权限、父目录删除或替换风险、容量预算及余量。不得与 Git 管理区、工作树、待回收区或其他项目相互包含。条件不明或空间不足则暂停新写。
 
 正式证据使用 `evidence/<environment>/<work-id>/<run-id>`，按需备份沿用 `backups/<environment>/<asset-type>/<asset-id>/<restore-point-id>`。临时日志留原批次，正式原件及大型产物不入 Git。批次索引记录根别名、清单相对路径、摘要和状态。按独立保存的回执读回，按预算和保留规则管理。DGB 不要求生成备份，不建远程 EAC、不做自动备份或自动删除。
 
@@ -102,21 +102,22 @@ Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境�
 
 ### 授权依据
 
-采用个人项目 SMG。依据 2026-12-28 Owner 的定义委托，本轮仅可读取定义所需资料、整理候选和回执。本轮不创建目标目录、仓库或分支，不推送、不写配置、不连接 DGX。以下按实际使用时点核验，复用仍有效且范围匹配的授权。
+采用个人项目 SMG。下表记录截至 2026-12-28 已使用的通道及范围。执行者按资源、主体、环境、动作和有效期核对委托。既往操作成功不授予后续写权限。
 
 | 资源与通道 | 主体、用途及最小范围 | 截至本版的依据与状态 |
 |---|---|---|
-| 本机定义材料 | 定义会话只读 SPE 固定对象、两份输入与必要历史目录清单，输出定义 | 就绪，仅限 0.01。无需额外凭证。 |
-| Windows / Git / Codex | Owner 核准目标，Dot 与 Main 核对客户端、执行根和角色，执行者按工作树操作 | 待核验。首次写入前核实目标与授权，提交前核对身份归属、忽略、索引及暂存范围。 |
-| GitHub / Git 与实际平台通道 | Owner 掌握账户与仓库授权。执行者逐项核对读、推送、Issue、PR、合并、关单与规则管理权限 | 待核验。按目标与动作分别留无值依据，不能由登录、读权限或角色推断写权限。 |
-| GitHub Actions / job | 托管工作流仅执行必需检查，优先使用平台原生令牌和 job 最小权限 | 待核验。真实运行前核实权限、镜像与额度。 |
-| 本机 EAC / DGX | Owner 核准本地绑定。DGX 访问由 SCS 另核主体、环境、通道和范围 | EAC 待核验。DGB 的 DGX 访问不适用，登记不授予访问权。 |
+| 定义材料 | 定义会话按固定 SPE 版本读取必要输入 | 0.01 已完成，无额外凭据依赖。 |
+| Windows / Git / Codex | Dot 与 Main 核对项目关联及角色，Implementation 在指定工作树内提交 | 项目关联、隔离工作树和本地提交已核实。提交前仍核对身份归属、忽略规则与完整索引。 |
+| GitHub / Git | Owner 管理仓库权限，Main 按委托办理平台操作 | 已有公开仓库、Issue、PR 和规则集记录。推送、保护变更、合并、关单逐项核准，尚未合并或关单。 |
+| GitHub Actions / job | GitHub 托管作业使用平台原生令牌，限定 `contents: read`，不保留检出凭据 | 已有真实 PR 检查记录。每版重核检查来源、事件及提交。 |
+| Local EAC | Owner 管理绑定，Main 交接索引，独立方读回 | 已绑定，有指定批次封存和独立读回依据。新写另核范围、权限和容量。 |
+| 外部资源访问 | Owner 管理连接说明，SCS 使用前另核 | DGB 的 DGX 访问不适用。仅按[远程资源登记](#远程资源登记)记录，未验证连接。 |
 
 本机凭据、必要的 `.env`、变体及备份排除出 Git。仅使用无值引用和隔离合成数据，不索取或记录秘密值、片段、值摘要、私人账户及内部拓扑。不新增加密或异地备份机制。疑似泄露时停止提交与传播，保留现场交 Owner 处置并复验。
 
 ## 4. 验收依据与当前基线
 
-下表是 DGB 唯一验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。当前仅形成定义候选，**AC01 待 Owner 审定并待后续实例化，AC02–AC07 均未执行验收**。
+下表沿用已接受原件中的 DGB 唯一验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。历史验证仅覆盖相应版本，本次治理修订仍待同版审验与交付。
 
 | ID | 验收目标 | 通过条件与必备证据 |
 |---|---|---|
@@ -132,19 +133,14 @@ Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境�
 
 ### 必要未决事项
 
-**本轮只待 Owner 对准确候选作出决定。** 后续事项按依赖核实，不重新征询已定选项，不增加日常阶段审批。
-
-| 事项 | 谁在何时核实 | 影响与恢复条件 |
+| 事项 | 责任与时点 | 完成条件 |
 |---|---|---|
-| 定义基线 | Owner，0.01 结束前 | 核对本文件的版本、全文、摘要、适用范围和限制，记录接受方、时间、依据与决定。确认前保留候选状态。实施前核对总控方案和计划的审定记录，复用已覆盖的决定。 |
-| 目标位置、归属与角色 | Owner、Dot，1.01 写入前及关联时 | 实际主机、绝对路径、同名冲突、写入范围待核。确认后才可按授权准备工作空间。如关联裸仓父目录，另核父目录 `.git` 指向本项目 `.bare` 和指定执行树的登记。关联或角色缺证时暂停依赖步骤。 |
-| 新仓与公开 | Owner、Review，建仓或首次公开前分别核实 | 个人账户、仓库全名、存在性和可见性待核。首次公开另需去标识独审和准确候选许可。未就绪仅能在授权内开展不依赖公开的工作。 |
-| 真实检查与保护 | Main、Owner，2.01 盘点，2.02 配置前及配置后 | 以实际运行补全仓库策略并核定版本。保留规则差异、批准、写入回执与实效证据。缺证不得宣告初始化完成或合并。 |
-| Local 根与预算 | Main 核实、Owner 核准，首次封存前 | 核定别名、绑定、边界、权限、容量预算与余量后才可写入。未核定只预览，AC05 保持未完成。 |
-| 工作级交付委托 | Owner 立项时明确，Main 在每个相关动作前核对 | 分别核实合并、关单范围及失效条件。复用有效委托，缺失时保留候选或保持 Issue 开放。 |
+| 本版审验 | Review、Validation 分别签回，Main 在合并前复核 | 核实本版差异、去标识、离线结果、实际 CI、保护和证据覆盖范围。缺证时暂停放行。 |
+| 工作级交付 | Main 在每个动作前核对相应委托 | 分别核实合并、关单的条件与有效范围。合并后独立读回主线、CI、保护与正式证据。 |
+| 交接与收尾 | Main、Dot 汇总，Owner 决定 | 核实旧仓只读来源、SCS 输入和未测条件，完成工作级复盘与接受记录。 |
 
 SCS 的模型、运行时、真实接入及退役决策由其独立方案承接。范围、验收、重大选型或风险变化时暂停受影响动作，交 Owner 重新审定。
 
 ### 版本与接续
 
-本版为首次送审快照。Owner 审定后，由 Dot 在决定记录中引用本版及原始字节 SHA-256，注明接受范围和生效时间，保留可取回原件。接续时先按回执复算比对，差异未查清不得替换。后续在同一正本原位修订，保留前版和决定链。定义确认不自动授予 1.01 或其后任何操作权限。
+原始定义、前版治理记录和当前修订共用 `docs/PROJECT.md` 路径，按[任务导航](../plans/DGB-dgx-governance-bootstrap/PLAN.md)分别取回。当前修订按实际提交定位，以文件外的 SHA-256 校验。Main 记录准确版本与审验结果，Owner 决定接受范围。后续原位修订保留前版和决定链。
