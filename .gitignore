@@ -1,0 +1,31 @@
+# Credential stores and backups. Allow Markdown documentation about these topics.
+*credential*
+*secret*
+token
+token[.~]*
+*[-_.]token
+*[-_.]token[.~]*
+!*.md
+
+# Keep the stricter environment and key rules after the documentation exception.
+*.[eE][nN][vV]*
+
+# Local credentials, private keys and tool state.
+.[sS][sS][hH]/
+.aws/
+.docker/
+.gitconfig*
+.git-credentials*
+.netrc*
+.npmrc*
+.pypirc*
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+*.pem*
+*.key*
+*.pfx*
+*.p12*
+*.ppk*
+*.jks*
