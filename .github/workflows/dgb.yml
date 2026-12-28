@@ -1,0 +1,73 @@
+name: DGB
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  verify:
+    name: DGB static and offline
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check syntax
+        run: node --check scripts/verify.mjs
+      - name: Verify both offline outcomes
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $head = git rev-parse --verify HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '\A[0-9a-f]{40}\z' -or !$head.Equals($env:GITHUB_SHA)) {
+            throw 'Unexpected checkout'
+          }
+          $digest = '3f8a1861feebb26e829c67be8f60e10edc8bb2da9007c30ea873b5f45d5ee708'
+          $names = 'project', 'navigation', 'ignoreRules', 'index', 'committed', 'pathCases', 'fixture'
+          foreach ($scenario in 'success', 'failure') {
+            $raw = node scripts/verify.mjs $scenario
+            $code = $LASTEXITCODE
+            $success = $scenario -eq 'success'
+            if ($raw -isnot [string] -or $code -ne [int](!$success)) {
+              throw "Unexpected process result for $scenario"
+            }
+            # Count all properties, including duplicates. Typed lookups are case-sensitive.
+            $doc = [System.Text.Json.JsonDocument]::Parse($raw)
+            try {
+              $report = $doc.RootElement
+              $checks = $report.GetProperty('checks')
+              if (@($report.EnumerateObject()).Count -ne 8 -or
+                  !'DGB'.Equals($report.GetProperty('workId').GetString()) -or
+                  !'offline'.Equals($report.GetProperty('mode').GetString()) -or
+                  !$scenario.Equals($report.GetProperty('scenario').GetString()) -or
+                  !$head.Equals($report.GetProperty('head').GetString()) -or
+                  !$digest.Equals($report.GetProperty('projectSha256').GetString()) -or
+                  $report.GetProperty('exitCode').GetInt32() -ne $code -or
+                  $report.GetProperty('ok').GetBoolean() -ne $success -or
+                  @($checks.EnumerateObject()).Count -ne $names.Count) {
+                throw "Unexpected report for $scenario"
+              }
+              foreach ($name in $names) {
+                if ($checks.GetProperty($name).GetBoolean() -ne ($success -or $name -cne 'fixture')) {
+                  throw "Unexpected check $name for $scenario"
+                }
+              }
+            } finally {
+              $doc.Dispose()
+            }
+            Write-Output $raw
+          }
+          exit 0

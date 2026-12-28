@@ -1,0 +1,2 @@
+# Keep the accepted snapshot byte-for-byte on Windows checkouts.
+/docs/PROJECT.md -text
