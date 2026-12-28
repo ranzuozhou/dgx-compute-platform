@@ -86,7 +86,8 @@ jobs:
           }
           $required = 'success','missing_port','invalid_port','ci_forbidden','unavailable',
             'not_ready','redirect_refused','authentication_refused','invalid_json','model_missing',
-            'invalid_request','timeout','model_mismatch','missing_content','answer_mismatch'
+            'invalid_request','timeout','model_mismatch','missing_content','answer_mismatch',
+            'missing_finish','null_finish','missing_usage','invalid_usage','over_budget','output_limit'
           foreach ($name in $required) {
             if (@($report.cases | Where-Object name -CEQ $name).Count -ne 1) {
               throw "Missing or duplicated SCS case $name"

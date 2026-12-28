@@ -1,6 +1,7 @@
 import { request } from 'node:http'
 
 const model = 'nemotron-3-super'
+const maxTokens = 512
 const maxBytes = 256 * 1024
 const steps = [
   { name: 'health', path: '/health' },
@@ -39,10 +40,13 @@ function validate(step, bytes) {
     return
   }
   if (json.model !== model) return 'model_mismatch'
-  if (!Array.isArray(json.choices)) return 'invalid_response'
+  if (!Array.isArray(json.choices) || json.choices.length !== 1) return 'invalid_response'
   const choice = json.choices[0]
   if (choice?.finish_reason === 'length') return 'output_limit'
-  if (choice?.finish_reason != null && choice.finish_reason !== 'stop') return 'invalid_response'
+  if (choice?.finish_reason !== 'stop') return 'invalid_response'
+  const count = json.usage?.completion_tokens
+  if (!Number.isSafeInteger(count) || count < 1) return 'invalid_usage'
+  if (count > maxTokens) return 'output_limit'
   const content = choice?.message?.content
   if (typeof content !== 'string' || !content.trim()) return 'missing_content'
   if (content.trim() !== step.answer) return 'answer_mismatch'
@@ -60,7 +64,7 @@ function direct(options, body) {
 async function probe(step, port, send) {
   const body = step.prompt && JSON.stringify({
     model, messages: [{ role: 'user', content: step.prompt }],
-    stream: false, temperature: 0, max_tokens: 512, chat_template_kwargs: { enable_thinking: false }
+    stream: false, temperature: 0, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false }
   })
   // Bound the entire exchange, including connection setup and reading the body.
   const signal = AbortSignal.timeout(body ? 60_000 : 15_000)

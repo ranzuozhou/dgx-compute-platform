@@ -3,8 +3,10 @@ import { Readable } from 'node:stream'
 import { check } from './scs.mjs'
 
 const model = 'nemotron-3-super'
-const answer = (content, finish_reason = 'stop') => ({ model, choices: [{ message: { content }, finish_reason }] })
-const replies = ['', { data: [{ id: model }] }, answer(' OK\n'), answer('5')]
+const answer = (content, finish_reason = 'stop', count = 1) => ({
+  model, choices: [{ message: { content }, finish_reason }], usage: { completion_tokens: count }
+})
+const replies = ['', { data: [{ id: model }] }, answer(' OK\n', 'stop', 512), answer('5')]
 const paths = ['/health', '/v1/models', '/v1/chat/completions', '/v1/chat/completions']
 const scenarios = [
   { name: 'success' },
@@ -25,7 +27,14 @@ const scenarios = [
   { name: 'response_too_large', at: 2, body: 'x'.repeat(256 * 1024 + 1) },
   { name: 'model_mismatch', at: 2, body: { ...answer('OK'), model: 'other' } },
   { name: 'invalid_response', at: 2, body: { ...answer('OK'), error: 'synthetic' } },
-  { name: 'missing_content', at: 2, body: { model, choices: [{ message: { reasoning_content: 'OK' } }] } },
+  { name: 'missing_content', at: 2, body: {
+    ...answer('OK'), choices: [{ message: { reasoning_content: 'OK' }, finish_reason: 'stop' }]
+  } },
+  { name: 'missing_finish', at: 2, body: { ...answer('OK'), choices: [{ message: { content: 'OK' } }] }, error: 'invalid_response' },
+  { name: 'null_finish', at: 2, body: answer('OK', null), error: 'invalid_response' },
+  { name: 'missing_usage', at: 2, body: { ...answer('OK'), usage: undefined }, error: 'invalid_usage' },
+  { name: 'invalid_usage', at: 2, body: answer('OK', 'stop', '1') },
+  { name: 'over_budget', at: 2, body: answer('OK', 'stop', 513), error: 'output_limit' },
   { name: 'output_limit', at: 2, body: answer('OK', 'length') },
   { name: 'incomplete_answer', at: 2, body: answer('OK', 'error'), error: 'invalid_response' },
   { name: 'answer_mismatch', at: 3, body: answer('OK') }
