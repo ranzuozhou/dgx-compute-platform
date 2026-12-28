@@ -1,8 +1,10 @@
 # DGX Compute Platform（DCP）
 
-DCP 计划让多个应用通过 HTTP 共用模型推理服务。[SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段一，正在登记[需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)，并准备供 Owner 核对的连接配置清单。
+DCP 计划让多个应用通过 HTTP 共用模型推理服务。[SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段二。Owner 已选择由 DCP 接管现有 Nemotron 共享服务，按逻辑文件树登记现有目录和挂载。[需求基线](plans/SCS-shared-compute-services/INTENT.md)保留 V0.2 审定记录。V0.3 [方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)及[实施计划](plans/SCS-shared-compute-services/PLAN.md)仍待审定，阶段三尚未获批。
 
-**DGB 工程底座已交付。** [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`（`63b79be8`），[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。下方 Windows 入口只做离线检查。阶段一不连接 DGX、不部署服务，真实推理和消费者调用尚未验证。
+Main 只读盘点时，Docker 将现有容器标为 `healthy`。真实 HTTP 调用、转发和恢复均未验证。现有实例保持运行，不新增部署、不停机。Qwen 取件安排已撤销，Local Agent（LA）继续暂停。
+
+**DGB 工程底座已交付。** [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`（`63b79be8`），[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。下方 Windows 入口只做离线检查。
 
 ## 从工作树复验
 

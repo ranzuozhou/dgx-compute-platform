@@ -23,10 +23,11 @@ node (Join-Path $speRoot 'supporting-library/automation/check-docs.mjs') (Get-Lo
 if ($LASTEXITCODE -ne 0) { throw '检查目标文档引用' }
 ```
 
-## SCS 阶段一操作边界
+## SCS 阶段二操作边界
 
 - [Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 对应 `feature/3-shared-compute-services`，基线为 `main` 的 `63b79be8`。用 `Refs: #3` 关联，避免自动关单。DGB 的 [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合并，[Issue #1](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126) 已关闭。[DGB 任务导航](plans/DGB-dgx-governance-bootstrap/PLAN.md)保留合并前记录。
-- 阶段一仅做立项和配置准备。连接配置由 Owner 在本机管理。Agent 不查找或读取连接配置，不连接 DGX，不安装或下载软件和模型，不部署、不公开推送、不启动 LA。Owner 确认配置并明确授权首次只读访问前，不进入阶段二。
+- Owner 已选择接管现有 Nemotron 共享服务，按逻辑文件树登记目录和挂载，不迁移现有文件。保留 V0.2 审定记录。当前仅准备 V0.3 送审稿，修订方案与验收条件待审，阶段三未获批准。不得新增部署、停机、获取 Qwen 权重、公开推送或启动 LA。
+- Main 的单次只读盘点授权已用完。本轮不查找或读取连接配置，不连接 DGX。阶段三及任何后续 DGX 操作均须另核授权，见 [SMG](docs/PROJECT.md#授权依据)。Docker 的 `healthy` 仅为盘点时的容器状态，真实 HTTP、转发和恢复仍待验证。
 - [Windows 验收入口](README.md#从工作树复验)与 CI 中的验收用例仅使用离线合成数据。GitHub 托管检查、PR、规则核对及 Local EAC 操作按各自委托和权限执行。Main 协调平台操作并受控交接证据索引。
 - 在每棵工作树分别用 `git check-ignore -v --no-index` 核对项目排除来源。先查索引和 HEAD 中的路径，再检查全部拟提交差异和身份归属。不得读取或输出秘密。发现疑似敏感项即停止相关提交与传播，保留现场交 Owner 处理，不自动清索引或改写历史。
 - 不把私人路径、账户、凭据、受控回执、日志或正式证据写入 Git。首次公开的审查和许可仅覆盖当时的准确候选。后续变更逐版复核去标识结果，平台写入、保护变更、合并与关单分别核对授权。

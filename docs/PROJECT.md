@@ -1,6 +1,6 @@
 # DGX Compute Platform（DCP）· 项目定义
 
-**定义基线 V0.1-RC1　｜　2026-12-28　｜　DGB 已交付　｜　SCS 阶段一**
+**定义基线 V0.1-RC1　｜　2026-12-28　｜　DGB 已交付　｜　SCS 阶段二 · V0.3 送审**
 
 Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DGB-dgx-governance-bootstrap/PLAN.md#接受基线)。DGB 工程底座已交付，[PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`，[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。第 1 节的旧项目查证记录属于定义阶段。
 
@@ -8,19 +8,19 @@ Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DG
 |---|---|
 | 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | [SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段一 Fast，正式立项并准备连接配置清单。 |
-| 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定 SCS 方案和计划 V0.2 及 SCS-AC01–07，实际验收待执行。 |
+| 当前工作 | [SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段二。Owner 已选择复用现有 Nemotron 共享推理服务，按逻辑文件树登记现有目录和挂载，不迁移文件。 |
+| 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。V0.3 全文及验收条件修订待审，阶段三尚未获批。 |
 | 定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
 
 ## 1. 项目目的与范围
 
-首个消费者为 Local Agent（LA，Windows x86-64）。应用通过服务契约调用模型，DCP 统一管理共享资源与服务版本。新增消费者可复用同一服务，按真实需求再扩展模型或微调。项目不绑定特定应用。
+首个规划消费者为 Local Agent（LA，Windows x86-64）。应用通过服务契约调用模型，DCP 统一管理共享资源与服务版本。新增消费者可复用同一服务，按真实需求再扩展模型或微调。项目不绑定特定应用。
 
 | Work ID | 交付责任 | 交付边界 |
 |---|---|---|
 | **DGB** | 建立可追溯、可独立复验的工程底座。以首个真实工程任务验证项目治理、文档、受控入口与证据保全。 | DGX 仅作被动登记。Windows 入口用合成数据离线验证。向 SCS 交接可取回的工程基线、技术来源和未测条件。 |
-| **SCS**（Shared Compute Services） | 设计共享模型资产、推理服务和运行管理。固定运行时、模型、HTTP 接口和版本，获准后验证真实 DGX 运行、可复现性与消费者调用。 | 真实接入、选择性迁入与替代链路验证归 SCS，按独立方案、计划和验收条件分阶段执行。 |
+| **SCS**（Shared Compute Services） | 由 DCP 接管现有 Nemotron 共享服务的运行管理，明确模型、运行时、版本与 HTTP 契约。 | 保持现有实例运行，不新增部署、不停机。原 Qwen 取件安排已撤销。真实验证另核授权。 |
 
 **LA 暂停至 DCP 验收完成。** 不开发 LA，不修改其设计正本。DGB 通过不自动恢复 LA。SCS 的消费者联调须遵守该暂停边界，涉及 LA 工作时先核对恢复条件。
 
@@ -29,12 +29,12 @@ Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DG
 DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始化 Work ID。旧仓改造方案 DGA、DGE 由本安排取代。旧 DGX-MLOps（`dgx-mlops`）仅供按需只读查证，保留旧仓、工作树、分支、历史、本地文件、权重和现存服务。不继承 Git 历史，不搬运整仓、凭据或配置。
 
 - DGB 仅按入口契约筛选最小离线用例。本次按旧 `develop` 固定提交核对了离线模拟、健康检查、GPU 与推理运维资料的路径，来源见定义回执。SCS 按需评估 GPU、容器、模型、推理、健康检查与故障处理经验。采用前核对原版本、依赖和适用性并复验。历史通过不能证明当前可用。
-- 不沿用旧自建 SDD/BDD/TDD、Claude Code 流程、复杂 CI、双推或 MJ-Agent Provider Bridge。DGB 不做旧项目恢复演练。将来须先验收新服务并确认 LA 替代链路，再分别取得旧仓处置与实际服务退役的具名决定。
+- 不沿用旧自建 SDD/BDD/TDD、Claude Code 流程、复杂 CI、双推或 MJ-Agent Provider Bridge。DGB 不做旧项目恢复演练。SCS 接管现有服务，不涉及退役。若将来替换现有服务，须先验收新服务并确认 LA 替代链路，再分别取得旧仓处置与实际服务退役的具名决定。
 - DGB 不登录、探测、部署、重启或变更 DGX，不做 SSH、网络安全或真实 GPU 测试。不下载权重、微调、建设推理服务、自建镜像或镜像仓库，不预建复杂监控、认证或调度系统。
 
 ## 2. 本阶段纳入的需求
 
-SCS 阶段一按[需求基线](../plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](../plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](../plans/SCS-shared-compute-services/PLAN.md)登记任务、核实角色权限并准备配置清单。阶段一不连接 DGX、不部署服务、不公开推送。首次只读访问须先由 Owner 确认本机配置并授权。
+SCS 阶段二已完成一次只读盘点。当前按[需求基线](../plans/SCS-shared-compute-services/INTENT.md)记录 Owner 的选择，提交 V0.3 [方案与验收条件](../plans/SCS-shared-compute-services/DESIGN.md)及[实施计划](../plans/SCS-shared-compute-services/PLAN.md)供审定。阶段三和任何后续 DGX 操作均须另核[授权依据](#授权依据)。
 
 **DGB 已交付节点（历史）**
 
@@ -49,7 +49,7 @@ SCS 阶段一按[需求基线](../plans/SCS-shared-compute-services/INTENT.md)�
 
 ### 工程环境与协作
 
-Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境。DGX Spark（Linux ARM64）是 SCS 的目标服务端，运行状态未核验。两端通过 HTTP 契约隔离，当前无跨架构镜像构建要求。
+Windows x86-64 是 Codex + Dot 工程控制端，也是 DGB 本地验收环境。DGX Spark（Linux ARM64）是 SCS 的目标服务端。Main 盘点时，Docker 报告现有 Nemotron 容器为 `healthy`。真实 HTTP 调用、转发和恢复均未验证。两端通过 HTTP 契约隔离，当前无跨架构镜像构建要求。
 
 | 责任方 | 职责与独立性 |
 |---|---|
@@ -102,7 +102,7 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 
 | 资源别名 | 类型 | 环境 | 用途 | 负责方 | 必要参数清单（仅名称） | 配置正本引用 | 凭据说明引用 | 登记状态 |
 |---|---|---|---|---|---|---|---|---|
-| DGX | Linux 服务器 | Linux ARM64 | SCS 共享算力服务 | Owner | 地址或位置引用、端口或服务标识、连接方式说明 | Owner 本机受控连接说明，SCS 使用前核定 | [SMG 授权依据](#授权依据) | 已登记，仅文档，连接待配置、未验证 |
+| DGX | Linux 服务器 | Linux ARM64 | SCS 共享算力服务 | Owner | 地址或位置引用、端口或服务标识、连接方式说明 | Owner 本机受控连接说明 | [SMG 授权依据](#授权依据) | 已登记，Owner 已确认配置，单次 SSH 只读盘点已完成 |
 
 ### 授权依据
 
@@ -115,13 +115,13 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 | GitHub / Git | Owner 管理仓库权限，Main 按委托办理平台操作 | DGB 已合并并关单。SCS 已登记 Issue #3，推送、保护变更、合并、关单逐项核准。 |
 | GitHub Actions / job | GitHub 托管作业使用平台原生令牌，限定 `contents: read`，不保留检出凭据 | 已有真实 PR 检查记录。每版重核检查来源、事件及提交。 |
 | Local EAC | Owner 管理绑定，Main 交接索引，独立方读回 | 已绑定，有指定批次封存和独立读回依据。新写另核范围、权限和容量。 |
-| 外部资源访问 | Owner 管理连接说明，SCS 使用前另核 | DGB 的 DGX 访问不适用。仅按[远程资源登记](#远程资源登记)记录，未验证连接。 |
+| 外部资源访问 | Owner 仅授权 Main 对 [DGX](#远程资源登记)进行一次只读盘点。 | 2026-12-28，Owner 已确认本机配置。Main 使用 Windows 原生 SSH，严格校验主机密钥，以普通账户完成盘点。该次委托已用完，任何后续 DGX 操作均须另核授权。 |
 
 本机凭据、必要的 `.env`、变体及备份排除出 Git。仅使用无值引用和隔离合成数据，不索取或记录秘密值、片段、值摘要、私人账户及内部拓扑。不新增加密或异地备份机制。疑似泄露时停止提交与传播，保留现场交 Owner 处置并复验。
 
 ## 4. 验收依据与当前基线
 
-SCS-AC01–07 见 [SCS 方案的验收清单](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)。下表仅保留 DGB 的验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。历史验证仅覆盖相应版本。
+SCS-AC01–07 的 V0.3 修订见 [SCS 方案的验收清单](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)，待 Owner 审定。下表仅保留 DGB 的验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。历史验证仅覆盖相应版本。
 
 | ID | 验收目标 | 通过条件与必备证据 |
 |---|---|---|
@@ -148,3 +148,5 @@ SCS 的模型、运行时、真实接入及退役决策由其独立方案承接�
 ### 版本与接续
 
 按 [DGB 任务导航](../plans/DGB-dgx-governance-bootstrap/PLAN.md)取回原始定义。DGB 交付版和 SCS 起点为 `63b79be83360a2d5f6d9fbec316dd1ee39ed88f5:docs/PROJECT.md`。当前修订按实际提交定位，以文件外的 SHA-256 校验。Main 记录准确版本与审验结果，Owner 决定接受范围。后续原位修订保留前版和决定链。
+
+SCS 阶段一登记的 V0.2 及其接受记录保存在提交 `92a68f4a81d4739e118832b8ab232f62e8de9878` 的 `plans/SCS-shared-compute-services/` 中。
