@@ -1,8 +1,8 @@
 # DGX Compute Platform（DCP）
 
-DCP 计划让多个应用通过 HTTP 共用算力服务。当前工作 **DGB** 建立工程底座。[Issue #1](https://github.com/ranzuozhou/dgx-compute-platform/issues/1) 和 [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 记录首个任务的进展。主线已配置保护，本次治理修订尚待交付，PR 未合并，Issue 未关闭。
+DCP 计划让多个应用通过 HTTP 共用模型推理服务。[SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段一，正在登记[需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)，并准备供 Owner 核对的连接配置清单。
 
-Windows 验收入口离线检查现行项目定义、文档导航和 Git 文件保护，不读取连接配置或探测 DGX。真实服务与消费者联调归后续 SCS。
+**DGB 工程底座已交付。** [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`（`63b79be8`），[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。下方 Windows 入口只做离线检查。阶段一不连接 DGX、不部署服务，真实推理和消费者调用尚未验证。
 
 ## 从工作树复验
 
@@ -28,7 +28,7 @@ $LASTEXITCODE
 
 ## 工程入口
 
-- [项目定义](docs/PROJECT.md)记录现行治理修订。Owner 接受的 V0.1-RC1 原件保存在历史提交中。按 [DGB 任务导航](plans/DGB-dgx-governance-bootstrap/PLAN.md)分别核验定义原件和当前版本。
+- [项目定义](docs/PROJECT.md)记录当前范围和工程约束。[DGB 任务导航](plans/DGB-dgx-governance-bootstrap/PLAN.md)保留合并前的历史快照和 V0.1-RC1 原件复核方法。
 - [工程宪法](docs/CONSTITUTION.md)为长期原则草案。[Agent 入口](AGENTS.md)定位固定 SPE、实际适用规则及文档核验方法。
 - [忽略规则](.gitignore)排除本机配置、变体及常见凭据文件。[检出规则](.gitattributes)防止 PROJECT 在检出时发生换行转换。脚本只检查路径和指定工程文件，不能识别普通文件中误写的敏感内容。提交前仍须审读全部拟提交差异。
 - [CI 配置](.github/workflows/dgb.yml)在 GitHub 托管的 Windows 作业上检查推至 `main` 的提交及以 `main` 为目标的 PR。必需检查运行脚本语法检查和两种离线用例。可查阅[历史失败阻断与修复记录](plans/DGB-dgx-governance-bootstrap/PLAN.md#范围与交接)，当前提交的实效须单独核实。
