@@ -12,7 +12,7 @@
 | 需求与实施 | `standards/requirements/README.md`、`standards/execution/README.md`、`supporting-library/skills/intake-requirement/SKILL.md`、`supporting-library/skills/execute-task/SKILL.md` |
 | 文档和工作材料 | `standards/documentation/README.md`、`supporting-library/skills/maintain-docs/SKILL.md`，按需取用 `supporting-library/templates/` 下的 CONSTITUTION、PROJECT、INTENT、DESIGN、PLAN 模板 |
 | Git 与平台协作 | `standards/version-control/README.md`、`standards/version-control/workspace-policy.md`、`standards/collaboration/README.md`、`supporting-library/examples/git-workspace/rulesets.md` |
-| 本地配置、脚本与证据 | `standards/documentation/local-assets.md`、`standards/documentation/engineering-assets.md`、`supporting-library/automation/eac.mjs` |
+| 本地配置、脚本与证据 | `standards/documentation/local-assets.md`。当前 EAC 规则与工具见[Local EAC 接续](#local-eac-接续)。 |
 | 资源与凭据 | `standards/execution/secrets-management.md`，项目唯一依据见 [SMG](docs/PROJECT.md#授权依据) 和 [RRG](docs/PROJECT.md#远程资源登记) |
 | 审验与交接 | `standards/quality/README.md`、`supporting-library/skills/verify-delivery/SKILL.md` |
 
@@ -22,6 +22,14 @@
 node (Join-Path $speRoot 'supporting-library/automation/check-docs.mjs') (Get-Location).Path README.md AGENTS.md
 if ($LASTEXITCODE -ne 0) { throw '检查目标文档引用' }
 ```
+
+## Local EAC 接续
+
+仅 EAC 定向采用 MJ-AgentLab/spe-framework 固定提交 `621af3c851c31c110b03febd5b278cce52591348` 的 `standards/documentation/engineering-assets.md` 和 `supporting-library/automation/eac.mjs`。从受控交接取得该检出，核对来源、完整提交和清洁状态。其余导航和历史批次沿用原固定版本。
+
+从 [PROJECT 的工程资产中心](docs/PROJECT.md#工程资产中心eac) 核对绑定别名，向 Main 取回该别名的执行索引。以 `DCP-LOCAL` 和索引中的 `decisionRef` 定位根外唯一受控记录，按独立交接摘要核对当前有效版本。DGB 和 [SCS 的既往授权](docs/PROJECT.md#授权依据)仅覆盖各自原范围，不能据此推定根级接受。
+
+每次新写前分别核实实际根和父目录身份、边界、有效读写主体、父级删除与替换能力、责任和用途。仍在同一有效决定范围内时直接引用，跨工作、批次或会话不重问。风险消除走普通核定，条件变化只重核受影响部分。依据不明或决定失效先停写补证。另核平台限制、操作委托、材料与来源许可、配额和峰值。根本身越权、平台禁止或容量不足时不得写入。
 
 ## SCS 既有服务验证边界
 
