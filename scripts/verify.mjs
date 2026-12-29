@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
-const expectedProject = '75f3ee96da034af0bd572a9c04196652dd0d4daca5eb6802d52d0568eb96b6d9'
+const expectedProject = '41ed2080949b8b820add1e02360f8292993541761876327ddb956baf18952f3d'
 const task = 'plans/DGB-dgx-governance-bootstrap/PLAN.md'
 
 function git(args, input, env = process.env) {

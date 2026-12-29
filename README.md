@@ -1,6 +1,6 @@
 # DGX Compute Platform（DCP）
 
-DCP 管理共享算力和模型服务。[SCS V0.3 已交付并收尾](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)。获准的 Windows 操作者曾通过受控回环转发，用两个独立逻辑客户端顺序调用同一 Nemotron 实例。局域网 HTTPS 接入和真实 Local Agent（LA）联调仍待验，详见[项目能力与限制](docs/PROJECT.md#能力域消费者视角)。
+DCP 管理共享算力和模型服务。[SCS V0.3 已交付并收尾](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)。获准的 Windows 操作者曾通过受控回环转发，用两个独立逻辑客户端顺序调用同一 Nemotron 实例。LAG V0.3 已通过受控局域网 HTTPS 短对话验证。真实 Local Agent（LA）联调仍待验，详见[项目能力与限制](docs/PROJECT.md#能力域消费者视角)。
 
 SCS [需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)保留原阶段记录。该次真实验证授权已结束，LA 继续暂停。验证入口不管理 SSH、不部署、不启停服务。
 
@@ -43,11 +43,17 @@ $LASTEXITCODE
 
 缺少认证时停止并核实配置。客户端报告仅证明所见 HTTP 结果，物理实例一致性须另核转发归属及请求前后服务、挂载和模型证据。无论成功或失败，均须结束本次转发、确认监听释放并撤销本次端口变量。
 
+## 局域网 API
+
+[LAG 需求与变更](plans/LAG-lan-api-governance/INTENT.md)和[消费契约与回退步骤](plans/LAG-lan-api-governance/PLAN.md)说明指定客户端如何使用独立 Key。现场仅验证一次拒绝未转发和一次获准短对话。入口未配置开机自启，未做现场恢复演练。
+
+在 Node.js 22.18 和 OpenSSL 可用的工作树根运行 `node --test --test-reporter=tap --test-concurrency=1 lag/offline.test.mjs lag/lan.test.mjs`。17 项合成测试只用临时资源和回环连接，不连接真实服务。
+
 ## 工程入口
 
 - [项目定义](docs/PROJECT.md)记录当前范围和工程约束。[DGB 任务导航](plans/DGB-dgx-governance-bootstrap/PLAN.md)保留合并前的历史快照和 V0.1-RC1 原件复核方法。
 - [工程宪法](docs/CONSTITUTION.md)为长期原则草案。[Agent 入口](AGENTS.md)定位固定 SPE、实际适用规则及文档核验方法。
 - [忽略规则](.gitignore)排除本机配置、变体及常见凭据文件。[检出规则](.gitattributes)防止 PROJECT 在检出时发生换行转换。脚本只检查路径和指定工程文件，不能识别普通文件中误写的敏感内容。提交前仍须审读全部拟提交差异。
-- [CI 配置](.github/workflows/dgb.yml)在 GitHub 托管的 Windows 作业上检查推至 `main` 的提交及以 `main` 为目标的 PR。必需检查运行脚本语法检查、两种 DGB 离线用例和 SCS 离线自测，不运行真实模式。可查阅[历史失败阻断与修复记录](plans/DGB-dgx-governance-bootstrap/PLAN.md#范围与交接)，当前提交的实效须单独核实。
+- [CI 配置](.github/workflows/dgb.yml)在 GitHub 托管的 Windows 作业上检查推至 `main` 的提交及以 `main` 为目标的 PR。必需检查运行脚本语法检查、两种 DGB 离线用例、SCS 离线自测和 LAG 合成测试，不运行真实模式。可查阅[历史失败阻断与修复记录](plans/DGB-dgx-governance-bootstrap/PLAN.md#范围与交接)，当前提交的实效须单独核实。
 
 Main 维护任务与交接，Implementation 随变更同步入口、配置和验证方法。正式证据按[任务中的 Local EAC 读回步骤](plans/DGB-dgx-governance-bootstrap/PLAN.md#local-eac-读回)保存在工作树外。

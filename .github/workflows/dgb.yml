@@ -35,7 +35,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '\A[0-9a-f]{40}\z' -or !$head.Equals($env:GITHUB_SHA)) {
             throw 'Unexpected checkout'
           }
-          $digest = '75f3ee96da034af0bd572a9c04196652dd0d4daca5eb6802d52d0568eb96b6d9'
+          $digest = '41ed2080949b8b820add1e02360f8292993541761876327ddb956baf18952f3d'
           $names = 'project', 'navigation', 'ignoreRules', 'index', 'committed', 'pathCases', 'fixture'
           foreach ($scenario in 'success', 'failure') {
             $raw = node scripts/verify.mjs $scenario
@@ -101,3 +101,13 @@ jobs:
             }
           }
           Write-Output $raw
+      - name: Verify LAG offline authorization and LAN binding
+        shell: pwsh
+        run: |
+          $tap = node --test --test-reporter=tap --test-concurrency=1 lag/offline.test.mjs lag/lan.test.mjs
+          $code = $LASTEXITCODE
+          $tap
+          if ($code -ne 0) { throw 'LAG offline tests failed' }
+          foreach ($summary in 'tests 17','pass 17','fail 0','cancelled 0','skipped 0','todo 0') {
+            if ($tap -cnotcontains "# $summary") { throw "Unexpected LAG result for $summary" }
+          }

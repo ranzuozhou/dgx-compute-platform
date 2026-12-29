@@ -8,7 +8,7 @@ Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DG
 |---|---|
 | 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | [PBA · Issue #7](https://github.com/ranzuozhou/dgx-compute-platform/issues/7) 在本文件和既有需求入口明确项目责任、消费者能力与验收边界。 |
+| 当前工作 | [LAG · Issue #9](https://github.com/ranzuozhou/dgx-compute-platform/issues/9) 按 [V0.3](../plans/LAG-lan-api-governance/INTENT.md) 扩展个人局域网调用能力。 |
 | 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。Owner 于 2026-12-28 17:55:52（UTC+8）审定 V0.3 和修订后的 AC01–07，批准验证既有实例。 |
 | 初始定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
@@ -24,8 +24,8 @@ DCP 统一管理共享 DGX 算力、模型、运行时和服务版本。平台�
 | 能力与状态 | 消费者与使用场景 | 条件和限制 |
 |---|---|---|
 | 共享推理 · 已验证 | 获准的 Windows 操作者经受控回环转发，用两个独立逻辑客户端顺序访问同一 Nemotron 实例，检查健康、列出模型并完成非流式短对话。模型标识为 `nemotron-3-super`。 | 仅覆盖[收尾记录](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)所列版本、个人本地用途和[最小消费契约](../plans/SCS-shared-compute-services/DESIGN.md#最小消费契约)。转发失败即停，不回退直连。结果不保证当前可用性、并发容量或时延，未验流式输出和工具调用。 |
-| 局域网 API · 计划待验 | 计划让获准的局域网应用通过 HTTPS 调用共享推理服务。 | 需另行批准网络与访问范围，验证安全连接、调用方身份、授权与拒绝行为、调用结果和故障恢复。现有回环验证不覆盖该入口。 |
-| 应用接入 · 计划待验 | 首个规划消费者为 Local Agent（LA，Windows x86-64）。项目不绑定特定应用。 | 应用方与 DCP 需核对实际消费契约，待服务入口验收、应用恢复获批后再独立联调。两个逻辑客户端的验证未覆盖真实 LA。 |
+| 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 完成一次非流式短对话。无效 Key 被拒且未转发。 | 仅覆盖[消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)所列现场范围。保留独立入口，未配置开机自启。已核可回退性，未演练现场恢复。 |
+| 应用接入 · 计划待验 | 首个规划消费者为 Local Agent（LA，Windows x86-64）。项目不绑定特定应用。 | 应用方与 DCP 需核对实际消费契约，待应用恢复获批后再独立联调。两个逻辑客户端的验证未覆盖真实 LA。 |
 
 新增消费者先核对使用条件和授权，再按约复用同一服务。模型扩展或微调按实际需求另行评估。
 
@@ -48,7 +48,7 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 ## 2. 本阶段纳入的需求
 
-本期仅按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)补齐项目定义和需求范围判断，复用既有证据。局域网接入属于共享服务职责内的计划能力扩展，须另行审定方案、授权和验收条件。本期不开通服务、不执行模型调用或应用联调。
+[PBA #7](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 已按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)补齐责任域和能力域。LAG 复用 SCS 共享实例，增加受限 HTTPS 访问、按请求授权和最小调用记录。见[验收条件与结果](../plans/LAG-lan-api-governance/PLAN.md)。应用接入另行授权。
 
 **SCS 已交付节点（历史）**
 
@@ -141,7 +141,7 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 
 ## 4. 验收依据与当前基线
 
-SCS-AC01–07 的 V0.3 修订见 [SCS 方案的验收清单](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)，Owner 已审定。下表仅保留 DGB 的验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。历史验证仅覆盖相应版本。
+LAG A01–A08 按[实施与验收](../plans/LAG-lan-api-governance/PLAN.md)区分现场、合成与工程结果。SCS-AC01–07 的 V0.3 修订见 [SCS 方案的验收清单](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)，Owner 已审定。下表仅保留 DGB 的验收口径。每项结果绑定真实项目入口、工作树、环境、准确提交、检查时间、责任方及可取回回执。静态、模拟、实际运行与接受决定分别记录。历史验证仅覆盖相应版本。
 
 | ID | 验收目标 | 通过条件与必备证据 |
 |---|---|---|
