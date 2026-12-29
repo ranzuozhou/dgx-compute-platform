@@ -1,8 +1,8 @@
 # DGX Compute Platform（DCP）
 
-DCP 让多个 Windows 消费者通过 HTTP 复用同一模型服务。[SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 已进入阶段三。Owner 审定的 V0.3 见[需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)。
+DCP 管理共享算力和模型服务。[SCS V0.3 已交付并收尾](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)。获准的 Windows 操作者曾通过受控回环转发，用两个独立逻辑客户端顺序调用同一 Nemotron 实例。局域网 HTTPS 接入和真实 Local Agent（LA）联调仍待验，详见[项目能力与限制](docs/PROJECT.md#能力域消费者视角)。
 
-当前验证运行中的 Nemotron 实例，保留原有模型、挂载和配置。LA 继续暂停。验证入口不管理 SSH、不部署、不启停服务。
+SCS [需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)保留原阶段记录。该次真实验证授权已结束，LA 继续暂停。验证入口不管理 SSH、不部署、不启停服务。
 
 **DGB 工程底座已交付。** [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`（`63b79be8`），[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。原有离线用例继续保留。
 
