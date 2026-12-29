@@ -1,6 +1,6 @@
 # DGX Compute Platform（DCP）· 项目定义
 
-**定义基线 V0.1-RC1　｜　2026-12-28　｜　DGB 已交付　｜　SCS 阶段三 · V0.3 已审定**
+**定义基线 V0.1-RC1（2026-12-28）　｜　DGB 已交付　｜　SCS V0.3 已收尾**
 
 Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DGB-dgx-governance-bootstrap/PLAN.md#接受基线)。DGB 工程底座已交付，[PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`，[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。第 1 节的旧项目查证记录属于定义阶段。
 
@@ -8,14 +8,28 @@ Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DG
 |---|---|
 | 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | [SCS · Issue #3](https://github.com/ranzuozhou/dgx-compute-platform/issues/3) 处于阶段三。Owner 已选择复用现有 Nemotron 共享推理服务，按逻辑文件树登记现有目录和挂载，不迁移文件。 |
+| 当前工作 | [PBA · Issue #7](https://github.com/ranzuozhou/dgx-compute-platform/issues/7) 在本文件和既有需求入口明确项目责任、消费者能力与验收边界。 |
 | 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。Owner 于 2026-12-28 17:55:52（UTC+8）审定 V0.3 和修订后的 AC01–07，批准验证既有实例。 |
-| 定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
+| 初始定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
 
 ## 1. 项目目的与范围
 
-首个规划消费者为 Local Agent（LA，Windows x86-64）。应用通过服务契约调用模型，DCP 统一管理共享资源与服务版本。新增消费者可复用同一服务，按真实需求再扩展模型或微调。项目不绑定特定应用。
+### 责任域（治理者视角）
+
+DCP 统一管理共享 DGX 算力、模型、运行时和服务版本。平台维护调用契约、访问限制和运维规范，核实服务身份与运行依赖，保留可追溯的变更、验证和[恢复依据](../plans/SCS-shared-compute-services/DESIGN.md#恢复路径)。Owner 决定服务范围及操作授权。消费者按约使用服务，自行负责应用业务逻辑和集成。调用资格不授予主机或服务管理权限。
+
+### 能力域（消费者视角）
+
+| 能力与状态 | 消费者与使用场景 | 条件和限制 |
+|---|---|---|
+| 共享推理 · 已验证 | 获准的 Windows 操作者经受控回环转发，用两个独立逻辑客户端顺序访问同一 Nemotron 实例，检查健康、列出模型并完成非流式短对话。模型标识为 `nemotron-3-super`。 | 仅覆盖[收尾记录](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)所列版本、个人本地用途和[最小消费契约](../plans/SCS-shared-compute-services/DESIGN.md#最小消费契约)。转发失败即停，不回退直连。结果不保证当前可用性、并发容量或时延，未验流式输出和工具调用。 |
+| 局域网 API · 计划待验 | 计划让获准的局域网应用通过 HTTPS 调用共享推理服务。 | 需另行批准网络与访问范围，验证安全连接、调用方身份、授权与拒绝行为、调用结果和故障恢复。现有回环验证不覆盖该入口。 |
+| 应用接入 · 计划待验 | 首个规划消费者为 Local Agent（LA，Windows x86-64）。项目不绑定特定应用。 | 应用方与 DCP 需核对实际消费契约，待服务入口验收、应用恢复获批后再独立联调。两个逻辑客户端的验证未覆盖真实 LA。 |
+
+新增消费者先核对使用条件和授权，再按约复用同一服务。模型扩展或微调按实际需求另行评估。
+
+### 历史工作与交付边界
 
 | Work ID | 交付责任 | 交付边界 |
 |---|---|---|
@@ -34,7 +48,13 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 ## 2. 本阶段纳入的需求
 
-按[需求基线](../plans/SCS-shared-compute-services/INTENT.md)、[验收条件](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)和[实施计划](../plans/SCS-shared-compute-services/PLAN.md)接管现有实例。AC01 回执已独立复核，Owner 确认个人本地消费范围，许可依据见[阶段二放行依据](../plans/SCS-shared-compute-services/PLAN.md#阶段二放行依据)。本次不分发模型或对外开放服务。
+本期仅按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)补齐项目定义和需求范围判断，复用既有证据。局域网接入属于共享服务职责内的计划能力扩展，须另行审定方案、授权和验收条件。本期不开通服务、不执行模型调用或应用联调。
+
+**SCS 已交付节点（历史）**
+
+[PR #4](https://github.com/ranzuozhou/dgx-compute-platform/pull/4) 已合入 `main`（`3a6202c64121fb60dd9a3c84ff635b9cd5a6f025`），[Issue #3 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)。AC01–06 已签收，AC07 已批准交接和复盘。AC05 保留限制，短请求窗口内未确证非零 GPU 采样，未验证独立配置副本，未演练重启或恢复。
+
+原[需求基线](../plans/SCS-shared-compute-services/INTENT.md)、[验收条件](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)和[实施计划](../plans/SCS-shared-compute-services/PLAN.md)保留当时的阶段记录。Owner 选择复用现有服务，按逻辑文件树登记原目录和挂载，不迁移文件。AC01 回执已独立复核，Owner 确认个人本地消费范围，许可依据见[阶段二放行依据](../plans/SCS-shared-compute-services/PLAN.md#阶段二放行依据)。该范围不含模型分发或对外开放服务。
 
 **DGB 已交付节点（历史）**
 
@@ -78,7 +98,7 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 
 ### 正本与验收入口
 
-固定版 SPE 是唯一通用工程规范。按该版 `standards/documentation/README.md`、`standards/version-control/workspace-policy.md`、`standards/collaboration/README.md`、`standards/execution/secrets-management.md`、`standards/documentation/local-assets.md` 与 `standards/documentation/engineering-assets.md` 裁剪接入。
+固定版 SPE 是唯一通用工程规范。按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)区分项目边界与 Intake、Local EAC 和其余规则的适用版本。沿用 `standards/documentation/README.md`、`standards/version-control/workspace-policy.md`、`standards/collaboration/README.md`、`standards/execution/secrets-management.md`、`standards/documentation/local-assets.md` 与 `standards/documentation/engineering-assets.md` 的既有裁剪范围。
 
 - [README](../README.md) 与 [AGENTS](../AGENTS.md) 指向本文件和[工程宪法草案](CONSTITUTION.md)，分别维护阶段选择与长期原则。Agent 从 AGENTS 定位固定版规则和 Skill。实例、配置和证据留在目标侧。
 - 简单任务记录在 Issue。复杂工作按 `plans/<Work-ID>-<slug>/` 维护唯一工作目录。DGB 经批准纳入 DESIGN、PLAN，按需引用 INTENT、SPEC 或 REPORT。[DGB 计划](../plans/DGB-dgx-governance-bootstrap/PLAN.md)关联实际 Issue 和 PR。Main 通过受控索引交接批次与回执。无材料不建空目录。
@@ -106,7 +126,7 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 
 ### 授权依据
 
-采用个人项目 SMG。下表记录截至 2026-12-28 已使用的通道及范围。执行者按资源、主体、环境、动作和有效期核对委托。既往操作成功不授予后续写权限。
+采用个人项目 SMG。下表保留截至 2026-12-28 的历史记录，表中“本轮”指 SCS。该次服务核查、回环转发和真实调用委托已随工作结束失效。后续操作按资源、主体、环境、动作和有效期另核委托。
 
 | 资源与通道 | 主体、用途及最小范围 | 截至本版的依据与状态 |
 |---|---|---|
