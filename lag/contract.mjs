@@ -44,7 +44,7 @@ export function chatRequest(data, model, models, maxTokens) {
     'temperature', 'stream', 'chat_template_kwargs']))
   requireThat(typeof data.model === 'string' && data.model.length > 0)
   requireThat(model === data.model && models.includes(model), 403, 'model_denied')
-  requireThat(data.stream === undefined || data.stream === false)
+  requireThat(data.stream === undefined || typeof data.stream === 'boolean')
   requireThat(data.temperature === undefined ||
     (Number.isFinite(data.temperature) && data.temperature >= 0 && data.temperature <= 2))
   requireThat(data.chat_template_kwargs === undefined ||
@@ -60,16 +60,30 @@ export function chatRequest(data, model, models, maxTokens) {
     requireThat(typeof message.content === 'string' && message.content.trim().length > 0)
     return { role: message.role, content: message.content }
   })
-  return { model, messages, stream: false, max_tokens: limit,
+  return { model, messages, stream: data.stream ?? false, max_tokens: limit,
     temperature: data.temperature ?? 0, chat_template_kwargs: { enable_thinking: false } }
 }
 
-export function parseJSON(buffer, upstream = false) {
+export function parseJSON(input, upstream = false) {
   try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer))
+    return JSON.parse(typeof input === 'string' ? input : new TextDecoder('utf-8', { fatal: true }).decode(input))
   } catch {
     throw upstream ? new RequestError(502, 'invalid_upstream') : new RequestError(400, 'invalid_json')
   }
+}
+
+function readUsage(data, strict = false) {
+  const usage = {}
+  const source = data?.usage
+  if (source == null) return usage
+  if (strict) validFrame(typeof source === 'object' && !Array.isArray(source))
+  for (const field of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
+    if (!Object.hasOwn(source, field)) continue
+    const value = source[field]
+    if (Number.isSafeInteger(value) && value >= 0) usage[field] = value
+    else if (strict) throw new RequestError(502, 'invalid_upstream')
+  }
+  return usage
 }
 
 export function publicResponse(buffer, event, models, model, limit) {
@@ -81,11 +95,7 @@ export function publicResponse(buffer, event, models, model, limit) {
     return { object: 'list', data: available ? [{ id: model, object: 'model' }] : [] }
   }
 
-  const usage = {}
-  for (const field of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
-    const value = data?.usage?.[field]
-    if (Number.isSafeInteger(value) && value >= 0) usage[field] = value
-  }
+  const usage = readUsage(data)
   if (Object.keys(usage).length) event.usage = usage
   const choice = data?.choices?.[0]
   const content = choice?.message?.content
@@ -100,4 +110,98 @@ export function publicResponse(buffer, event, models, model, limit) {
     choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
     usage: event.usage
   }
+}
+
+function validFrame(condition) {
+  requireThat(condition, 502, 'invalid_upstream')
+}
+
+// Split only on LF bytes. This keeps both split CRLF and split multibyte
+// characters intact until a complete line can be decoded strictly.
+async function* dataEvents(incoming, limit) {
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+  let remaining = limit
+  let parts = []
+  let lines = []
+  for await (const chunk of incoming) {
+    remaining -= chunk.length
+    requireThat(remaining >= 0, 429, 'output_limit')
+    let start = 0
+    for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, start)) {
+      parts.push(chunk.subarray(start, i))
+      start = i + 1
+      let line
+      try {
+        line = decoder.decode(parts.length === 1 ? parts[0] : Buffer.concat(parts))
+      } catch {
+        throw new RequestError(502, 'invalid_upstream')
+      }
+      parts = []
+      if (line.endsWith('\r')) line = line.slice(0, -1)
+      validFrame(!line.includes('\r'))
+      if (!line) {
+        if (lines.length) yield lines.join('\n')
+        lines = []
+      } else if (!line.startsWith(':')) {
+        validFrame(line.startsWith('data:'))
+        lines.push(line.slice(line[5] === ' ' ? 6 : 5))
+      }
+    }
+    if (start < chunk.length) parts.push(chunk.subarray(start))
+  }
+  validFrame(incoming.complete && !parts.length && !lines.length)
+}
+
+// Downstream metadata is generated locally. Only the gateway may emit the
+// terminal pair, after clean EOF and a successful final audit.
+export function streamFrame(event, content) {
+  const choice = content === undefined
+    ? { index: 0, delta: {}, finish_reason: 'stop' }
+    : { index: 0, delta: { content }, finish_reason: null }
+  const chunk = { id: 'chatcmpl-' + event.requestId, object: 'chat.completion.chunk',
+    created: Math.floor(event.startedAt / 1000), model: event.model, choices: [choice] }
+  return 'data: ' + JSON.stringify(chunk) + '\n\n'
+}
+
+export async function* streamText(incoming, event, maxTokens, limit) {
+  const types = incoming.headersDistinct['content-type']
+  validFrame(types?.length === 1 && !incoming.headersDistinct['content-encoding'] &&
+    /^text\/event-stream(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(types[0]))
+  let hasText = false
+  let stopped = false
+  let usageTail = false
+  let done = false
+  for await (const value of dataEvents(incoming, limit)) {
+    validFrame(!done)
+    if (value === '[DONE]') {
+      validFrame(stopped)
+      done = true
+      continue
+    }
+    const data = parseJSON(value, true)
+    validFrame(data?.model === event.model && data.error == null && Array.isArray(data.choices))
+    const usage = readUsage(data, true)
+    const hasUsage = Object.keys(usage).length > 0
+    if (hasUsage) event.usage = { ...event.usage, ...usage }
+    requireThat(usage.completion_tokens === undefined || usage.completion_tokens <= maxTokens,
+      429, 'upstream_output_limit')
+    if (stopped) {
+      validFrame(!usageTail && !data.choices.length && hasUsage)
+      usageTail = true
+      continue
+    }
+    const choice = data.choices[0]
+    validFrame(data.choices.length === 1 && choice?.index === 0)
+    const delta = choice.delta
+    validFrame(delta && typeof delta === 'object' && !Array.isArray(delta) &&
+      (delta.role == null || delta.role === 'assistant') &&
+      (delta.content == null || typeof delta.content === 'string'))
+    requireThat(choice.finish_reason == null || choice.finish_reason === 'stop', 502, 'incomplete_response')
+    if (delta.content) {
+      if (delta.content.trim()) hasText = true
+      yield delta.content
+    }
+    stopped = choice.finish_reason === 'stop'
+  }
+  requireThat(hasText && done, 502, 'incomplete_response')
 }
