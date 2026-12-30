@@ -3,7 +3,8 @@ import { once } from 'node:events'
 import { request } from 'node:http'
 import { createServer } from 'node:https'
 import { isIPv4 } from 'node:net'
-import { authorize, chatRequest, parseJSON, publicResponse, RequestError, requireThat } from './contract.mjs'
+import { authorize, chatRequest, parseJSON, publicResponse, RequestError, requireThat,
+  streamFrame, streamText } from './contract.mjs'
 
 const loopback = '127.0.0.1'
 const responseLimit = 256 * 1024
@@ -22,14 +23,65 @@ async function receive(stream, limit, upstream = false) {
   return Buffer.concat(chunks)
 }
 
-async function forward(req, body, event, upstreamPort, timeoutMs) {
-  const signal = AbortSignal.timeout(timeoutMs)
+function responseHeaders(event, type) {
+  return { 'Content-Type': type, 'Cache-Control': 'no-store',
+    'X-Request-Id': event.requestId, Connection: 'close' }
+}
+
+// Charge upload, pending audit, forwarding and downstream pressure to one
+// deadline. Check synchronously too, since registry writes block the event loop.
+function streaming(res, event, deadline) {
+  const controller = new AbortController()
+  const { signal } = controller
+  const timeout = () => {
+    controller.abort(new RequestError(504, 'upstream_timeout'))
+    if (res.writableEnded && !res.writableFinished) res.destroy()
+  }
+  const disconnected = () => {
+    if (!res.writableFinished) controller.abort(new RequestError(null, 'client_disconnected'))
+  }
+  const timer = setTimeout(timeout, Math.max(1, Math.ceil(deadline - performance.now())))
+  res.once('close', disconnected)
+  res.once('error', disconnected)
+  function check() {
+    if (res.destroyed || res.socket?.destroyed) disconnected()
+    if (performance.now() >= deadline) timeout()
+    signal.throwIfAborted()
+  }
+
+  const terminal = streamFrame(event) + 'data: [DONE]\n\n'
+  return {
+    signal, check, terminal,
+    async relay(incoming, maxTokens) {
+      // An upstream reset must also break a wait for a slow client's drain.
+      incoming.once('aborted', () => controller.abort(new RequestError(502, 'upstream_unreachable')))
+      let remaining = responseLimit - Buffer.byteLength(terminal)
+      for await (const content of streamText(incoming, event, maxTokens, responseLimit)) {
+        check()
+        const frame = streamFrame(event, content)
+        remaining -= Buffer.byteLength(frame)
+        requireThat(remaining >= 0, 429, 'output_limit')
+        if (!res.headersSent) res.writeHead(200, responseHeaders(event, 'text/event-stream'))
+        if (!res.write(frame)) await once(res, 'drain', { signal })
+      }
+    },
+    dispose() {
+      clearTimeout(timer)
+      res.off('close', disconnected)
+      res.off('error', disconnected)
+    }
+  }
+}
+
+async function forward(req, body, event, upstreamPort, timeoutMs, stream) {
+  const signal = stream?.signal ?? AbortSignal.timeout(timeoutMs)
   const headers = { 'X-Request-Id': event.requestId }
   if (body) headers['Content-Type'] = 'application/json'
   // The target is a fixed loopback address. No redirects, client headers,
   // environment proxy, automatic retry, or fallback transport.
   const outgoing = request({ hostname: loopback, port: upstreamPort, path: req.url,
     method: req.method, headers, signal, agent: false })
+  const closed = new Promise(resolve => outgoing.once('close', resolve))
   try {
     const response = new Promise((resolve, reject) => {
       outgoing.once('response', resolve)
@@ -41,13 +93,16 @@ async function forward(req, body, event, upstreamPort, timeoutMs) {
     outgoing.on('error', () => incoming.destroy())
     requireThat(incoming.statusCode !== 503, 503, 'upstream_unavailable')
     requireThat(incoming.statusCode === 200, 502, 'upstream_error')
+    if (stream) return await stream.relay(incoming, body.max_tokens)
     return await receive(incoming, responseLimit, true)
   } catch (error) {
-    if (signal.aborted) throw new RequestError(504, 'upstream_timeout')
     if (error instanceof RequestError) throw error
+    if (signal.aborted) throw stream ? signal.reason : new RequestError(504, 'upstream_timeout')
+    if (stream && error.code === 'ECONNREFUSED') throw new RequestError(503, 'upstream_unavailable')
     throw new RequestError(502, 'upstream_unreachable')
   } finally {
     outgoing.destroy()
+    await closed
   }
 }
 
@@ -82,13 +137,14 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
   }
   let busy = false
 
-  async function dispatch(req, event) {
+  async function prepare(req, event) {
     let models = authorize(req, registry, event)
     const headers = req.headersDistinct
     requireThat(!headers.expect && !headers.upgrade && !headers['content-encoding'])
     const length = Number(req.headers['content-length'] ?? 0)
     let body
     if (event.route === 'chat') {
+      requireThat(models.includes(model), 403, 'model_denied')
       requireThat(headers['content-type']?.length === 1 &&
         /^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']))
       requireThat(length <= maxBytes, 429, 'input_limit')
@@ -101,46 +157,71 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
       requireThat(!headers['transfer-encoding'] && length === 0)
     }
 
-    requireThat(!busy, 429, 'busy')
-    busy = true
-    try {
-      registry.record({ ...event, forwarded: true, status: null, result: 'pending' })
-      event.forwarded = true
-      const buffer = await forward(req, body, event, upstreamPort, timeoutMs)
-      return publicResponse(buffer, event, models, model, body?.max_tokens)
-    } finally {
-      busy = false
-    }
+    return { body, models }
   }
 
   async function handle(req, res) {
     const start = performance.now()
     const event = { requestId: randomUUID(), startedAt: Date.now(), callerId: null,
       route: null, model: null, forwarded: false, status: 200, result: 'ok' }
-    let response
+    let stream
+    let acquired = false
+    const closed = new Promise(resolve => res.once('close', resolve))
+    function audit() {
+      event.elapsedMs = Math.round(performance.now() - start)
+      registry.record(event)
+    }
+    function json(data) {
+      if (res.destroyed || res.socket?.destroyed) return
+      res.writeHead(event.status, responseHeaders(event, 'application/json'))
+      res.end(JSON.stringify(data))
+    }
     try {
-      response = await dispatch(req, event)
+      const { body, models } = await prepare(req, event)
+      if (body?.stream) stream = streaming(res, event, start + timeoutMs)
+      stream?.check()
+      requireThat(!busy, 429, 'busy')
+      acquired = true
+      busy = true
+      registry.record({ ...event, forwarded: true, status: null, result: 'pending' })
+      stream?.check()
+      event.forwarded = true
+      const buffer = await forward(req, body, event, upstreamPort, timeoutMs, stream)
+      if (stream) {
+        stream.check()
+        audit()
+        stream.check()
+        res.end(stream.terminal)
+        await closed
+        stream.signal.throwIfAborted()
+      } else {
+        const response = publicResponse(buffer, event, models, model, body?.max_tokens)
+        if (res.destroyed) throw new RequestError(null, 'client_disconnected')
+        audit()
+        json(response)
+      }
     } catch (error) {
+      if (req.aborted && !event.forwarded) error = new RequestError(null, 'client_disconnected')
       event.status = error instanceof RequestError ? error.status : 503
       event.result = error instanceof RequestError ? error.message : 'registry_unavailable'
+      if (res.headersSent) {
+        event.status = res.statusCode
+        res.destroy()
+      }
+      try {
+        audit()
+      } catch {
+        if (!res.headersSent) event.status = 503
+        event.result = 'registry_unavailable'
+      }
+      if (!res.headersSent && event.status) json({ error: { code: event.result } })
+    } finally {
+      if (stream) {
+        await closed
+        stream.dispose()
+      }
+      if (acquired) busy = false
     }
-    if (res.destroyed && event.status === 200) {
-      event.status = null
-      event.result = 'client_disconnected'
-    }
-    event.elapsedMs = Math.round(performance.now() - start)
-    try {
-      registry.record(event)
-    } catch {
-      event.status = 503
-      event.result = 'registry_unavailable'
-    }
-    if (res.destroyed) return
-    res.writeHead(event.status, {
-      'Content-Type': 'application/json', 'Cache-Control': 'no-store',
-      'X-Request-Id': event.requestId, Connection: 'close'
-    })
-    res.end(JSON.stringify(event.status === 200 ? response : { error: { code: event.result } }))
   }
 
   // A caller can disconnect before the bounded upstream exchange finishes.

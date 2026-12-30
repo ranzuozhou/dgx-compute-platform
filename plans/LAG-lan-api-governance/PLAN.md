@@ -20,9 +20,15 @@ POST 使用 UTF-8 JSON 和 `Content-Type: application/json`。下例只展示请
 {"model":"nemotron-3-super","messages":[{"role":"user","content":"请简短回答。"}],"stream":false,"max_tokens":32,"temperature":0}
 ```
 
-消息角色限 `system`、`user`、`assistant`，内容须为非空文本。输出预算也可用 `max_completion_tokens`，两字段互斥。温度范围 0 至 2，默认 0。网关固定关闭思考模式，如指定 `chat_template_kwargs`，只接受 `enable_thinking=false`。不支持流式输出、工具或透传其他字段。
+消息角色限 `system`、`user`、`assistant`，内容须为非空文本。输出预算也可用 `max_completion_tokens`，两字段互斥。温度范围 0 至 2，默认 0。网关固定关闭思考模式，如指定 `chat_template_kwargs`，只接受 `enable_thinking=false`。不支持工具或透传其他字段。LAG 现场验证仅覆盖非流式请求，`stream` 为 false 或省略。
 
 检查 HTTP 状态、响应模型、`choices[0].finish_reason=stop` 与非空 `message.content`。401 核查 Key，403 核查调用方状态与权限，429 核查预算或占用。502、503、504 等异常保留请求标识交平台核实，不推断上游未执行。
+
+### SAG 流式候选（仅离线）
+
+同一 POST 可在候选网关上指定布尔 `stream=true`。关闭客户端自动附加的 `stream_options`。请求体最多 16,384 个 UTF-8 字节，输出默认及上限 128 token，单在途，从接收请求起限 60 秒。上游和下游响应体各自累计最多 256 KiB，包含帧和终止符。见[完整字段与双增量样例](../SAG-streaming-api-governance/DESIGN.md#awi-消费契约与离线样例)。
+
+收到 200 和 `text/event-stream` 后，按空行读取 UTF-8 事件，核对模型和请求标识，只拼接 `choices[0].delta.content`。完整回答须有非空白文本、唯一的 `finish_reason=stop`、随后唯一的 `[DONE]` 和正常结束。超时、取消或断流时丢弃未完成回答，保留 `X-Request-Id` 供核查。发头前的错误仍为 JSON。发头后 HTTP 状态保持 200，审计结果另记失败原因。
 
 ## 在本机复验
 
@@ -33,7 +39,7 @@ node --test --test-reporter=tap --test-concurrency=1 lag/offline.test.mjs lag/la
 $LASTEXITCODE
 ```
 
-[授权测试](../../lag/offline.test.mjs)和[监听测试](../../lag/lan.test.mjs)只使用临时测试身份、证书与本机回环端口。检查实际执行的测试、断言和退出码。应有 17 项通过，退出 0，无失败、跳过、取消或待办。不要把真实凭据或现有服务地址传入测试。
+[授权及流式测试](../../lag/offline.test.mjs)和[监听测试](../../lag/lan.test.mjs)只使用临时测试身份、证书与本机回环端口。检查实际执行的测试、断言和退出码。应有 29 项通过，退出 0，无失败、跳过、取消或待办。不要把真实凭据或现有服务地址传入测试。
 
 | 条件 | 验证动作 | 可观察结果 |
 |---|---|---|

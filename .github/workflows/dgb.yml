@@ -108,6 +108,6 @@ jobs:
           $code = $LASTEXITCODE
           $tap
           if ($code -ne 0) { throw 'LAG offline tests failed' }
-          foreach ($summary in 'tests 17','pass 17','fail 0','cancelled 0','skipped 0','todo 0') {
+          foreach ($summary in 'tests 29','pass 29','fail 0','cancelled 0','skipped 0','todo 0') {
             if ($tap -cnotcontains "# $summary") { throw "Unexpected LAG result for $summary" }
           }

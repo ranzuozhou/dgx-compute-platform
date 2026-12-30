@@ -51,7 +51,7 @@ $LASTEXITCODE
 
 [LAG 需求与变更](plans/LAG-lan-api-governance/INTENT.md)和[消费契约与回退步骤](plans/LAG-lan-api-governance/PLAN.md)说明指定客户端如何使用独立 Key。LAG 阶段仅验证一次拒绝未转发和一次获准短对话。入口未配置开机自启，未做现场恢复演练。
 
-在 Node.js 22.18 和 OpenSSL 可用的工作树根运行 `node --test --test-reporter=tap --test-concurrency=1 lag/offline.test.mjs lag/lan.test.mjs`。17 项合成测试只用临时资源和回环连接，不连接真实服务。
+[SAG #13 流式候选](plans/SAG-streaming-api-governance/DESIGN.md#awi-消费契约与离线样例)仅供离线复验，尚未切换现役网关。在 Node.js 22.18 和 OpenSSL 可用的工作树根运行 `node --test --test-reporter=tap --test-concurrency=1 lag/offline.test.mjs lag/lan.test.mjs`。29 项合成测试只用临时资源和回环连接，不连接真实服务。
 
 ## 工程入口
 

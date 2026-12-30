@@ -164,8 +164,9 @@ export function openRegistry(file, { create = false, maxRecords = 10_000, maxAge
         db.prepare(`INSERT INTO calls(request_id,started_at,caller_id,route,model,forwarded,
           status,result,elapsed_ms,prompt_tokens,completion_tokens,total_tokens)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-          ON CONFLICT(request_id) DO UPDATE SET status=excluded.status, result=excluded.result,
-          elapsed_ms=excluded.elapsed_ms, prompt_tokens=excluded.prompt_tokens,
+          ON CONFLICT(request_id) DO UPDATE SET forwarded=excluded.forwarded,
+          status=excluded.status, result=excluded.result, elapsed_ms=excluded.elapsed_ms,
+          prompt_tokens=excluded.prompt_tokens,
           completion_tokens=excluded.completion_tokens, total_tokens=excluded.total_tokens`)
           .run(requestId, startedAt, callerId, route, model, Number(forwarded), status ?? null,
             result, elapsedMs ?? null, usage?.prompt_tokens ?? null,
