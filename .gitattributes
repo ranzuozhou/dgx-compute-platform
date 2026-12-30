@@ -1,2 +1,7 @@
 # Keep the accepted snapshot byte-for-byte on Windows checkouts.
 /docs/PROJECT.md -text
+/plans/MSR-model-service-replacement/DESIGN.md -text
+/plans/MSR-model-service-replacement/PLAN.md -text
+/plans/MSR-model-service-replacement/ACCEPTANCE.md -text
+/deploy/healthcheck.sh text eol=lf
+/deploy/compose.yaml text eol=lf

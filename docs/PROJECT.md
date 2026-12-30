@@ -8,7 +8,7 @@ Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DG
 |---|---|
 | 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | [LAG · Issue #9](https://github.com/ranzuozhou/dgx-compute-platform/issues/9) 按 [V0.3](../plans/LAG-lan-api-governance/INTENT.md) 扩展个人局域网调用能力。 |
+| 当前工作 | [MSR · Issue #11](https://github.com/ranzuozhou/dgx-compute-platform/issues/11) 已切换到 DCP 独立运行的同版 Nemotron。原 LA 链路一次短调用限定通过，主线交付、具名退役和收尾尚未完成。 |
 | 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。Owner 于 2026-12-28 17:55:52（UTC+8）审定 V0.3 和修订后的 AC01–07，批准验证既有实例。 |
 | 初始定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
@@ -25,7 +25,7 @@ DCP 统一管理共享 DGX 算力、模型、运行时和服务版本。平台�
 |---|---|---|
 | 共享推理 · 已验证 | 获准的 Windows 操作者经受控回环转发，用两个独立逻辑客户端顺序访问同一 Nemotron 实例，检查健康、列出模型并完成非流式短对话。模型标识为 `nemotron-3-super`。 | 仅覆盖[收尾记录](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)所列版本、个人本地用途和[最小消费契约](../plans/SCS-shared-compute-services/DESIGN.md#最小消费契约)。转发失败即停，不回退直连。结果不保证当前可用性、并发容量或时延，未验流式输出和工具调用。 |
 | 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 完成一次非流式短对话。无效 Key 被拒且未转发。 | 仅覆盖[消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)所列现场范围。保留独立入口，未配置开机自启。已核可回退性，未演练现场恢复。 |
-| 应用接入 · 计划待验 | 首个规划消费者为 Local Agent（LA，Windows x86-64）。项目不绑定特定应用。 | 应用方与 DCP 需核对实际消费契约，待应用恢复获批后再独立联调。两个逻辑客户端的验证未覆盖真实 LA。 |
+| 应用接入 · 限定验证 | Local Agent（LA，Windows x86-64）按原配置经 LAG 完成一次非敏感合成短对话，已关联到新实例。 | 仅覆盖这次非流式调用。未验证完整应用功能、性能或并发能力。SCS 的两个逻辑客户端属于历史验证。 |
 
 新增消费者先核对使用条件和授权，再按约复用同一服务。模型扩展或微调按实际需求另行评估。
 
@@ -36,19 +36,25 @@ DCP 统一管理共享 DGX 算力、模型、运行时和服务版本。平台�
 | **DGB** | 建立可追溯、可独立复验的工程底座。以首个真实工程任务验证项目治理、文档、受控入口与证据保全。 | DGX 仅作被动登记。Windows 入口用合成数据离线验证。向 SCS 交接可取回的工程基线、技术来源和未测条件。 |
 | **SCS**（Shared Compute Services） | 由 DCP 接管现有 Nemotron 共享服务的运行管理，明确模型、运行时、版本与 HTTP 契约。 | 保持现有实例运行，不新增部署、不停机。原 Qwen 取件安排已撤销。真实验证另核授权。 |
 
-**LA 暂停至 DCP 验收完成。** 不开发 LA，不修改其设计正本。DGB 通过不自动恢复 LA。SCS 的消费者联调须遵守该暂停边界，涉及 LA 工作时先核对恢复条件。
+**LA 边界。** DGB、SCS 阶段的暂停决定和既往验证结果不授予 MSR 调用权限。DCP 不开发 LA，不修改其设计、代码或配置。MSR 本次调用按单独授权执行，后续访问另核权限。
 
 ### 旧项目与非目标
 
-DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始化 Work ID。旧仓改造方案 DGA、DGE 由本安排取代。旧 DGX-MLOps（`dgx-mlops`）仅供按需只读查证，保留旧仓、工作树、分支、历史、本地文件、权重和现存服务。不继承 Git 历史，不搬运整仓、凭据或配置。
+DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始化 Work ID。旧仓改造方案 DGA、DGE 由本安排取代。旧 DGX-MLOps（`dgx-mlops`）保留旧仓、工作树、分支、历史和本地文件，仅供按需只读查证。不继承 Git 历史，不搬运整仓、凭据或配置。现存服务和权重按下述 MSR 分阶段保护。
 
 - DGB 仅按入口契约筛选最小离线用例。本次按旧 `develop` 固定提交核对了离线模拟、健康检查、GPU 与推理运维资料的路径，来源见定义回执。SCS 按需评估 GPU、容器、模型、推理、健康检查与故障处理经验。采用前核对原版本、依赖和适用性并复验。历史通过不能证明当前可用。
-- 不沿用旧自建 SDD/BDD/TDD、Claude Code 流程、复杂 CI、双推或 MJ-Agent Provider Bridge。DGB 不做旧项目恢复演练。SCS 接管现有服务，不涉及退役。若将来替换现有服务，须先验收新服务并确认 LA 替代链路，再分别取得旧仓处置与实际服务退役的具名决定。
+- 不沿用旧自建 SDD/BDD/TDD、Claude Code 流程、复杂 CI、双推或 MJ-Agent Provider Bridge。DGB 不做旧项目恢复演练。SCS 当时只接管既有服务。替换后须验收新服务并确认 LA 替代链路，旧仓处置与实际服务退役仍须分别取得具名决定。
 - DGB 不登录、探测、部署、重启或变更 DGX，不做 SSH、网络安全或真实 GPU 测试。不下载权重、微调、建设推理服务、自建镜像或镜像仓库，不预建复杂监控、认证或调度系统。
 
 ## 2. 本阶段纳入的需求
 
-[PBA · PR #8](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 已按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)补齐责任域和能力域。LAG 复用 SCS 共享实例，增加受限 HTTPS 访问、按请求授权和最小调用记录。见[验收条件与结果](../plans/LAG-lan-api-governance/PLAN.md)。应用接入另行授权。
+**MSR · 模型服务替代。** Owner 于 2026-12-30 14:50:15（UTC+8）审定 V0.2 [方案](../plans/MSR-model-service-replacement/DESIGN.md)、[计划](../plans/MSR-model-service-replacement/PLAN.md)与[验收清单](../plans/MSR-model-service-replacement/ACCEPTANCE.md)。审定原件留存于受控区，以上链接为保留判据并更新进展的脱敏公开稿。
+
+- AC01–04 已通过。按[DCP 部署与恢复定义](../deploy/README.md)先停旧，再同盘重定位完整模型目录并启动唯一新实例。沿用 SCS 同版制品及 LAG 消费契约，新实例运行不依赖旧工程根。旧容器、网络、配置和原路径恢复条件保留，未演练恢复。
+- AC05 限定通过。Validation 沿 LA 原配置经未改动的 LAG 入口完成一次非敏感短对话，并核实由新实例处理。DCP 按授权另核健康与模型列表。AC06–08 尚未完成。
+- AC04–06 通过且 Owner 接受后，按具名清单另批退役。保留正式镜像、完整模型、独立解析器和网关。旧项目仓库、会话及附属资源处置另议。
+
+[PBA · PR #8](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 已按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)补齐责任域和能力域。LAG 阶段复用当时的 SCS 共享实例，增加受限 HTTPS 访问、按请求授权和最小调用记录。见[验收条件与结果](../plans/LAG-lan-api-governance/PLAN.md)。应用接入另行授权。
 
 **SCS 已交付节点（历史）**
 
