@@ -87,9 +87,9 @@ function upstreamResponse(res, path) {
 }
 
 function openRequest(port, path, key, { method = path === chat ? 'POST' : 'GET', headers = {},
-  ca = tls.cert, servername } = {}) {
+  ca = tls.cert, servername, clientTimeoutMs = 5000 } = {}) {
   return request({ hostname: host, port, method, path, ca, servername, rejectUnauthorized: true,
-    agent: false, signal: AbortSignal.timeout(5000), headers: {
+    agent: false, signal: AbortSignal.timeout(clientTimeoutMs), headers: {
       ...(key ? { Authorization: 'Bearer ' + key } : {}),
       ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}), ...headers
     } })
@@ -782,25 +782,46 @@ test('SAG-AC04: count upstream and reserialized UTF-8 separately including the r
   }
 })
 
-test('SAG-AC04: one deadline includes upload, waiting for headers and progress after the first delta', async t => {
-  const f = await fixture(t, { timeoutMs: 300 })
-  const body = JSON.stringify(streaming)
-  for (const headers of [{ 'Content-Length': Buffer.byteLength(body) }, { 'Transfer-Encoding': 'chunked' }]) {
-    const { req, result } = client(f.gateway.port, chat, f.alpha.key, { headers })
-    const disconnected = once(req, 'close', { signal: AbortSignal.timeout(1500) })
+async function stalledUploads(t, f, expectedMs) {
+  const body = JSON.stringify({ model, messages: [{ role: 'user', content: 'upload never end' }],
+    max_tokens: 16, stream: true })
+  assert.equal(Buffer.byteLength(body), 115)
+  const modes = [{ 'Content-Length': Buffer.byteLength(body) }, { 'Transfer-Encoding': 'chunked' }]
+  const replies = await Promise.all(modes.map(async headers => {
+    const clientTimeoutMs = expectedMs + 2000
+    const { req, result } = client(f.gateway.port, chat, f.alpha.key, { headers, clientTimeoutMs })
+    const disconnected = once(req, 'close', { signal: AbortSignal.timeout(clientTimeoutMs) })
     req.write(body.slice(0, -1)) // Never send the last byte or end the upload.
     const [timeout] = await Promise.all([result, disconnected])
+    return timeout
+  }))
+  const rows = f.db.audit()
+  assert.equal(rows.length, 2)
+  for (const [i, timeout] of replies.entries()) {
     assert.equal(timeout.status, 504)
+    assert.ok(timeout.id)
     assert.equal(timeout.data.error.code, 'upstream_timeout')
-    const upload = f.db.audit().at(-1)
-    assert.equal(upload.request_id, timeout.id)
+    const upload = rows.find(row => row.request_id === timeout.id)
+    assert.ok(upload)
+    assert.equal(upload.caller_id, 'alpha')
+    assert.equal(upload.route, 'chat')
     assert.equal(upload.status, 504)
     assert.equal(upload.result, 'upstream_timeout')
     assert.equal(upload.forwarded, 0)
-    assert.ok(upload.elapsed_ms >= 290 && upload.elapsed_ms < 1000)
-    t.diagnostic(Object.keys(headers)[0] + ' upload timed out in ' + upload.elapsed_ms + ' ms')
+    assert.ok(upload.elapsed_ms >= expectedMs - 20 && upload.elapsed_ms < expectedMs + 1000)
+    t.diagnostic(Object.keys(modes[i])[0] + ' upload timed out in ' + upload.elapsed_ms + ' ms')
   }
+  assert.notEqual(replies[0].id, replies[1].id)
   assert.equal(f.seen.length, 0)
+}
+
+test('SAG-AC04: one deadline includes upload, waiting for headers and progress after the first delta', async t => {
+  // Override the fixture's 2 s limit with the gateway's production default.
+  const defaults = await fixture(t, { timeoutMs: undefined })
+  await stalledUploads(t, defaults, 10_000)
+  assert.equal((await defaults.call(health, defaults.alpha.key)).status, 200)
+  const f = await fixture(t, { timeoutMs: 300 })
+  await stalledUploads(t, f, 300)
   f.respond = () => {}
   assert.equal((await f.call(chat, f.alpha.key, { body: streaming })).status, 504)
   let closed

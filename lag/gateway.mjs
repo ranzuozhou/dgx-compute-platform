@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { on, once } from 'node:events'
-import { request } from 'node:http'
+import { request, STATUS_CODES } from 'node:http'
 import { createServer } from 'node:https'
 import { isIPv4 } from 'node:net'
 import { authorize, chatRequest, parseJSON, publicResponse, RequestError, requireThat,
@@ -8,11 +8,14 @@ import { authorize, chatRequest, parseJSON, publicResponse, RequestError, requir
 
 const loopback = '127.0.0.1'
 const responseLimit = 256 * 1024
+const requestTimeout = 10_000
 
 // The stream flag is unknown until the whole POST arrives. Bound this wait for
 // both modes without destroying the socket needed to send a JSON rejection.
-async function* upload(req, deadline) {
+async function* upload(req, deadline, uploads) {
   const controller = new AbortController()
+  const socket = req.socket
+  uploads.set(socket, controller)
   const timer = setTimeout(() => controller.abort(), Math.max(1, Math.ceil(deadline - performance.now())))
   try {
     for await (const [chunk] of on(req, 'data', { signal: controller.signal, close: ['end', 'close'] })) {
@@ -25,6 +28,7 @@ async function* upload(req, deadline) {
     throw error
   } finally {
     clearTimeout(timer)
+    if (uploads.get(socket) === controller) uploads.delete(socket)
   }
 }
 
@@ -154,6 +158,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
     throw new Error('Invalid gateway configuration')
   }
   let busy = false
+  const uploads = new WeakMap()
 
   async function prepare(req, event, deadline) {
     let models = authorize(req, registry, event)
@@ -166,7 +171,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
       requireThat(headers['content-type']?.length === 1 &&
         /^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']))
       requireThat(length <= maxBytes, 429, 'input_limit')
-      const data = parseJSON(await receive(upload(req, deadline), maxBytes))
+      const data = parseJSON(await receive(upload(req, deadline, uploads), maxBytes))
       // Access can change while the client sends the body.
       models = authorize(req, registry, event)
       if (data?.model === model) event.model = model
@@ -196,7 +201,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
       res.end(JSON.stringify(data))
     }
     try {
-      const { body, models } = await prepare(req, event, deadline)
+      const { body, models } = await prepare(req, event, Math.min(deadline, start + requestTimeout))
       if (body?.stream) stream = streaming(res, event, deadline)
       stream?.check()
       requireThat(!busy, 429, 'busy')
@@ -254,7 +259,23 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
     task.catch(() => res.destroy()).finally(() => active.delete(task))
   }
   const server = createServer({ key, cert, minVersion: 'TLSv1.2', handshakeTimeout: 5000,
-    headersTimeout: 5000, requestTimeout: 10_000, connectionsCheckingInterval: 1000 }, track)
+    headersTimeout: 5000, requestTimeout, connectionsCheckingInterval: 1000 }, track)
+  // Node's receive clock starts before dispatch. Whichever deadline expires
+  // first, an admitted upload must use the same audited JSON timeout path.
+  server.on('clientError', (error, socket) => {
+    const timeout = error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
+    const controller = uploads.get(socket)
+    if (timeout && controller) return controller.abort()
+
+    // Installing clientError replaces Node's transport rejection. Never append
+    // a second response or attempt HTTP on a failed TLS connection.
+    if (socket.writable && !socket.bytesWritten && (timeout || error.code?.startsWith('HPE_'))) {
+      const status = timeout ? 408 : error.code === 'HPE_HEADER_OVERFLOW' ? 431 :
+        error.code === 'HPE_CHUNK_EXTENSIONS_OVERFLOW' ? 413 : 400
+      socket.write('HTTP/1.1 ' + status + ' ' + STATUS_CODES[status] + '\r\nConnection: close\r\n\r\n')
+    }
+    socket.destroy()
+  })
   // Decide from the TCP peer before the TLS handshake. Never trust proxy headers.
   server.prependListener('connection', socket => {
     if (closing || socket.remoteAddress !== binding.client) socket.destroy()
