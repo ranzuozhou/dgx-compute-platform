@@ -8,7 +8,7 @@ Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DG
 |---|---|
 | 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | [MSR · Issue #11](https://github.com/ranzuozhou/dgx-compute-platform/issues/11) 已切换到 DCP 独立运行的同版 Nemotron。原 LA 链路一次短调用限定通过，主线交付、具名退役和收尾尚未完成。 |
+| 当前工作 | [SAG · 流式 API 支持](../plans/SAG-streaming-api-governance/PLAN.md) 已切换现役网关。非流式兼容回归通过，真实 SSE 仅通过传输验收。交付与收尾尚未完成。 |
 | 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。Owner 于 2026-12-28 17:55:52（UTC+8）审定 V0.3 和修订后的 AC01–07，批准验证既有实例。 |
 | 初始定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
@@ -24,8 +24,8 @@ DCP 统一管理共享 DGX 算力、模型、运行时和服务版本。平台�
 | 能力与状态 | 消费者与使用场景 | 条件和限制 |
 |---|---|---|
 | 共享推理 · 已验证 | 获准的 Windows 操作者经受控回环转发，用两个独立逻辑客户端顺序访问同一 Nemotron 实例，检查健康、列出模型并完成非流式短对话。模型标识为 `nemotron-3-super`。 | 仅覆盖[收尾记录](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)所列版本、个人本地用途和[最小消费契约](../plans/SCS-shared-compute-services/DESIGN.md#最小消费契约)。转发失败即停，不回退直连。结果不保证当前可用性、并发容量或时延，未验流式输出和工具调用。 |
-| 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 完成一次非流式短对话。无效 Key 被拒且未转发。 | 仅覆盖[消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)所列现场范围。保留独立入口，未配置开机自启。已核可回退性，未演练现场恢复。 |
-| 应用接入 · 限定验证 | Local Agent（LA，Windows x86-64）按原配置经 LAG 完成一次非敏感合成短对话，已关联到新实例。 | 仅覆盖这次非流式调用。未验证完整应用功能、性能或并发能力。SCS 的两个逻辑客户端属于历史验证。 |
+| 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 访问同一模型。按 [LAG 消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)可选非流式 JSON 或 SSE 文本增量。LAG 已验证无效 Key 被拒且未转发。 | [SAG 现场验收](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)限非流式兼容与真实 SSE 传输，未核对流式答案全文相等性。未配置开机自启，已核可回退性，未演练现场恢复。 |
+| 应用接入 · 限定验证 | Local Agent（LA，Windows x86-64）在 MSR 切换后按原配置完成一次非流式短对话。SAG 网关切换前后分别用原配置验证一次非流式短对话。 | 未验收 AWI 接入、完整应用功能、性能或并发能力。SCS 的两个逻辑客户端属于历史验证。 |
 
 新增消费者先核对使用条件和授权，再按约复用同一服务。模型扩展或微调按实际需求另行评估。
 
@@ -48,11 +48,13 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 ## 2. 本阶段纳入的需求
 
-**MSR · 模型服务替代。** Owner 于 2026-12-30 14:50:15（UTC+8）审定 V0.2 [方案](../plans/MSR-model-service-replacement/DESIGN.md)、[计划](../plans/MSR-model-service-replacement/PLAN.md)与[验收清单](../plans/MSR-model-service-replacement/ACCEPTANCE.md)。审定原件留存于受控区，以上链接为保留判据并更新进展的脱敏公开稿。
+**SAG · 流式 API 支持。** [V0.2 设计](../plans/SAG-streaming-api-governance/DESIGN.md)扩展既有局域网 API。现场已核实现役链路独立于 LMR 剩余资产，仅更新网关，保持模型、推理实例、TLS 与授权不变。Owner 接受 [AC05 的传输结果与限制](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)。该结果不授予应用调用权限。
 
-- AC01–04 已通过。按[DCP 部署与恢复定义](../deploy/README.md)先停旧，再同盘重定位完整模型目录并启动唯一新实例。沿用 SCS 同版制品及 LAG 消费契约，新实例运行不依赖旧工程根。旧容器、网络、配置和原路径恢复条件保留，未演练恢复。
-- AC05 限定通过。Validation 沿 LA 原配置经未改动的 LAG 入口完成一次非敏感短对话，并核实由新实例处理。DCP 按授权另核健康与模型列表。AC06–08 尚未完成。
-- AC04–06 通过且 Owner 接受后，按具名清单另批退役。保留正式镜像、完整模型、独立解析器和网关。旧项目仓库、会话及附属资源处置另议。
+**[MSR · 模型服务替代](https://github.com/ranzuozhou/dgx-compute-platform/issues/11)（切换期记录）。** Owner 于 2026-12-30 14:50:15（UTC+8）审定 V0.2 [方案](../plans/MSR-model-service-replacement/DESIGN.md)、[计划](../plans/MSR-model-service-replacement/PLAN.md)与[验收清单](../plans/MSR-model-service-replacement/ACCEPTANCE.md)。旧推理容器和旧专属网络后续已退役，以下恢复条件与进度仅反映切换当时的状态。
+
+- AC01–04 已通过。按[DCP 部署与恢复定义](../deploy/README.md)先停旧，再同盘重定位完整模型目录并启动唯一新实例。沿用 SCS 同版制品及 LAG 消费契约，新实例运行不依赖旧工程根。切换时保留了旧容器、网络、配置和原路径恢复条件，未演练恢复。
+- AC05 限定通过。Validation 沿 LA 原配置经当时的 LAG 入口完成一次非敏感短对话，并核实由新实例处理。DCP 按授权另核健康与模型列表。当时 AC06–08 尚未完成。
+- 当时约定 AC04–06 通过且 Owner 接受后，按具名清单另批退役。保留正式镜像、完整模型、独立解析器和网关。旧项目仓库、会话及附属资源处置另议。
 
 [PBA · PR #8](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 已按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)补齐责任域和能力域。LAG 阶段复用当时的 SCS 共享实例，增加受限 HTTPS 访问、按请求授权和最小调用记录。见[验收条件与结果](../plans/LAG-lan-api-governance/PLAN.md)。应用接入另行授权。
 

@@ -8,11 +8,11 @@
 
 各请求使用单个 `Authorization: Bearer <API_KEY>` 头和准确路径，不带查询串。接口许可与模型许可按请求核实。
 
-| 请求 | 行为 | 本次覆盖 |
+| 请求 | 行为 | LAG 阶段覆盖 |
 |---|---|---|
 | `GET /health` | 成功返回 `status=ok`，无请求体 | 合成 |
 | `GET /v1/models` | 只列出获准且可用的模型，无请求体 | 合成 |
-| `POST /v1/chat/completions` | 返回一个正常结束的文本答案和可用的用量字段 | 合成及真实 LAN |
+| `POST /v1/chat/completions` | 默认返回 JSON 文本答案和可用的用量字段。指定 `stream=true` 时返回 [SSE 文本增量](#sag-流式响应) | 合成及真实 LAN，仅非流式 |
 
 POST 使用 UTF-8 JSON 和 `Content-Type: application/json`。下例只展示请求体。
 
@@ -22,13 +22,15 @@ POST 使用 UTF-8 JSON 和 `Content-Type: application/json`。下例只展示请
 
 消息角色限 `system`、`user`、`assistant`，内容须为非空文本。输出预算也可用 `max_completion_tokens`，两字段互斥。温度范围 0 至 2，默认 0。网关固定关闭思考模式，如指定 `chat_template_kwargs`，只接受 `enable_thinking=false`。不支持工具或透传其他字段。LAG 现场验证仅覆盖非流式请求，`stream` 为 false 或省略。
 
-检查 HTTP 状态、响应模型、`choices[0].finish_reason=stop` 与非空 `message.content`。401 核查 Key，403 核查调用方状态与权限，429 核查预算或占用。502、503、504 等异常保留请求标识交平台核实，不推断上游未执行。
+非流式响应须检查 HTTP 状态、响应模型、`choices[0].finish_reason=stop` 与非空 `message.content`。401 核查 Key，403 核查调用方状态与权限，429 核查预算或占用。502、503、504 等异常保留请求标识交平台核实，不推断上游未执行。
 
-### SAG 流式候选（仅离线）
+### SAG 流式响应
 
-同一 POST 可在候选网关上指定布尔 `stream=true`。关闭客户端自动附加的 `stream_options`。请求体最多 16,384 个 UTF-8 字节，输出默认及上限 128 token，单在途，从接收请求起限 60 秒。上游和下游响应体各自累计最多 256 KiB，包含帧和终止符。见[完整字段与双增量样例](../SAG-streaming-api-governance/DESIGN.md#awi-消费契约与离线样例)。
+现役网关沿用同一授权入口和 `nemotron-3-super`。在上述 POST 中指定布尔 `stream=true`，关闭客户端自动附加的 `stream_options`。请求体最多 16,384 个 UTF-8 字节，输出默认及上限 128 token，单在途。请求接收限 10 秒，流式全程从接收请求起限 60 秒。上游和下游响应体各自累计最多 256 KiB，包含帧和终止符。见[完整字段与双增量样例](../SAG-streaming-api-governance/DESIGN.md#awi-消费契约与离线样例)。
 
-收到 200 和 `text/event-stream` 后，按空行读取 UTF-8 事件，核对模型和请求标识，只拼接 `choices[0].delta.content`。完整回答须有非空白文本、唯一的 `finish_reason=stop`、随后唯一的 `[DONE]` 和正常结束。超时、取消或断流时丢弃未完成回答，保留 `X-Request-Id` 供核查。发头前的错误仍为 JSON。发头后 HTTP 状态保持 200，审计结果另记失败原因。
+收到 200 和 `text/event-stream` 后，按空行读取 UTF-8 事件，核对模型和请求标识，只拼接 `choices[0].delta.content`。总文本须含非空白字符。最后依次读取一个 `finish_reason=stop` 的终帧（`delta` 为空对象）、一个 `data: [DONE]` 和正常 EOF。按事件顺序判定，两个终态事件可以同包、同时间戳。
+
+网关发送响应头前的应用错误仍为 JSON。流中失败时 HTTP 状态保持 200，网关中断响应，不追加 JSON 或补发成功终态。超时、取消、截断、终态缺失、重复或乱序均按失败处理，丢弃未完成回答，保留 `X-Request-Id` 供核查。真实调用的[验收范围](../SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)限传输，未验收 AWI 接入。
 
 ## 在本机复验
 

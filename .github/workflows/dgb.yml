@@ -35,7 +35,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '\A[0-9a-f]{40}\z' -or !$head.Equals($env:GITHUB_SHA)) {
             throw 'Unexpected checkout'
           }
-          $digest = '31a3e4bf39c5176bacf6889de3a166c96cdf2b9ed41949a327133f637f013528'
+          $digest = 'ab6b53f421ecd54badd0be8141e5d50806d2241487dad3bb76f15f4c2d610dab'
           $names = 'project', 'navigation', 'ignoreRules', 'index', 'committed', 'pathCases', 'fixture'
           foreach ($scenario in 'success', 'failure') {
             $raw = node scripts/verify.mjs $scenario
