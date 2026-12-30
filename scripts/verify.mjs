@@ -1,4 +1,4 @@
-// DGB and SCS share one entry point. Only explicit scs-live may use HTTP.
+// Only explicit scs-live may use HTTP. MSR checks are local and offline.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
-const expectedProject = '21d66a08c79be22812c319dd282ac47b4cdb33f3b3d45fd3f28b4c3f4bd4345e'
+const expectedProject = '31a3e4bf39c5176bacf6889de3a166c96cdf2b9ed41949a327133f637f013528'
 const task = 'plans/DGB-dgx-governance-bootstrap/PLAN.md'
 
 function git(args, input, env = process.env) {
@@ -108,10 +108,10 @@ function dgb(scenario) {
   }
 }
 
-async function scs(mode) {
+async function service(workId, mode) {
   const started = performance.now()
   const report = {
-    workId: 'SCS', mode, head: null, startedAt: new Date().toISOString(),
+    workId, mode, head: null, startedAt: new Date().toISOString(),
     physicalInstanceVerified: false
   }
   try {
@@ -123,6 +123,9 @@ async function scs(mode) {
     report.head = head
     if (process.argv.length !== 3) {
       Object.assign(report, { ok: false, exitCode: 2, error: 'unexpected_arguments' })
+    } else if (workId === 'MSR') {
+      const { run } = await import('./msr-offline.mjs')
+      Object.assign(report, run(read))
     } else {
       const { run } = mode === 'offline' ? await import('./scs-offline.mjs') : await import('./scs.mjs')
       Object.assign(report, await run())
@@ -134,8 +137,8 @@ async function scs(mode) {
 }
 
 const command = process.argv[2]
-const result = ['scs-offline', 'scs-live'].includes(command)
-  ? await scs(command.slice(4))
+const result = ['scs-offline', 'scs-live', 'msr-offline'].includes(command)
+  ? await service(command.slice(0, 3).toUpperCase(), command.slice(4))
   : { workId: 'DGB', mode: 'offline', ...dgb(command) }
 console.log(JSON.stringify(result))
 process.exitCode = result.exitCode

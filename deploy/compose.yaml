@@ -1,0 +1,97 @@
+name: dgx-compute-platform
+services:
+  vllm:
+    image: nvcr.io/nvidia/vllm@sha256:447995cbb57e6c7cf792cab95e9852e5f62b5fb6d2f39e030fa4eda9a54eadb4
+    platform: linux/arm64
+    pull_policy: never
+    user: "10001:10001"
+    privileged: false
+    ipc: private
+    shm_size: 16gb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000/tcp"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      HOME: /tmp
+      USER: vllm
+      LOGNAME: vllm
+      LLM_MODEL_ID: /models/nemotron
+      VLLM_SERVED_MODEL_NAME: nemotron-3-super
+      VLLM_PORT: "8000"
+      VLLM_USE_FLASHINFER_MOE_FP4: "0"
+      VLLM_NVFP4_GEMM_BACKEND: marlin
+      VLLM_FLASHINFER_ALLREDUCE_BACKEND: trtllm
+      TRITON_CACHE_DIR: /tmp/.triton
+      TORCHINDUCTOR_CACHE_DIR: /tmp/.torchinductor
+      XDG_CACHE_HOME: /tmp/.cache
+      HF_HOME: /tmp/hf
+    command:
+      - vllm
+      - serve
+      - /models/nemotron
+      - --served-model-name
+      - nemotron-3-super
+      - --tensor-parallel-size
+      - "1"
+      - --kv-cache-dtype
+      - fp8
+      - --mamba-ssm-cache-dtype
+      - float32
+      - --gpu-memory-utilization
+      - "0.85"
+      - --max-num-seqs
+      - "4"
+      - --max-model-len
+      - "131072"
+      - --attention-backend
+      - TRITON_ATTN
+      - --reasoning-parser
+      - super_v3
+      - --reasoning-parser-plugin
+      - /opt/nemotron/super_v3_reasoning_parser.py
+      - --tool-call-parser
+      - qwen3_coder
+      - --port
+      - "8000"
+      - --trust-remote-code
+      - --async-scheduling
+      - --enable-chunked-prefill
+      - --enable-auto-tool-choice
+    volumes:
+      - type: bind
+        source: /data/models/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4/4f0cf9daaeb7a4d5e23f80a00e7ed15f0e03caf6
+        target: /models/nemotron
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /opt/nemotron/super_v3_reasoning_parser.py
+        target: /opt/nemotron/super_v3_reasoning_parser.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./healthcheck.sh
+        target: /usr/local/bin/vllm-healthcheck
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DCP_RUNTIME_DIR:?DCP_RUNTIME_DIR is required}/tmp
+        target: /tmp
+        read_only: false
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/usr/local/bin/vllm-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 1200s

@@ -1,8 +1,12 @@
 # DGX Compute Platform（DCP）
 
-DCP 管理共享算力和模型服务。[SCS V0.3 已交付并收尾](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)。获准的 Windows 操作者曾通过受控回环转发，用两个独立逻辑客户端顺序调用同一 Nemotron 实例。LAG V0.3 已通过受控局域网 HTTPS 短对话验证。真实 Local Agent（LA）联调仍待验，详见[项目能力与限制](docs/PROJECT.md#能力域消费者视角)。
+DCP 管理共享算力和模型服务。[SCS V0.3 已交付并收尾](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)。获准的 Windows 操作者曾通过受控回环转发，用两个独立逻辑客户端顺序调用同一 Nemotron 实例。LAG V0.3 已通过受控局域网 HTTPS 短对话验证。MSR 切换后，Local Agent（LA）按原配置完成一次真实合成短调用，详见[项目能力与限制](docs/PROJECT.md#能力域消费者视角)。
 
-SCS [需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)保留原阶段记录。该次真实验证授权已结束，LA 继续暂停。验证入口不管理 SSH、不部署、不启停服务。
+SCS [需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)保留原阶段记录。该次真实验证授权已结束。验证入口不管理 SSH、不部署、不启停服务。
+
+**MSR #11 · 已切换，交付进行中。** DCP 使用同版模型独立运行。旧容器已停并保留回退，未演练恢复。[AC01–05 已通过，AC05 限一次短调用](plans/MSR-model-service-replacement/ACCEPTANCE.md)。主线交付、具名退役和收尾尚未完成。
+
+[部署与回退说明](deploy/README.md)列出独立运行条件和分阶段授权。Windows 使用 Node.js 22、Compose v2 和 Git sh，在工作树根运行 `node scripts/verify.mjs msr-offline`。该项仅作本地离线自查，未加入托管 CI，不能证明已切换或真实调用成功。
 
 **DGB 工程底座已交付。** [PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`（`63b79be8`），[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。原有离线用例继续保留。
 
@@ -45,7 +49,7 @@ $LASTEXITCODE
 
 ## 局域网 API
 
-[LAG 需求与变更](plans/LAG-lan-api-governance/INTENT.md)和[消费契约与回退步骤](plans/LAG-lan-api-governance/PLAN.md)说明指定客户端如何使用独立 Key。现场仅验证一次拒绝未转发和一次获准短对话。入口未配置开机自启，未做现场恢复演练。
+[LAG 需求与变更](plans/LAG-lan-api-governance/INTENT.md)和[消费契约与回退步骤](plans/LAG-lan-api-governance/PLAN.md)说明指定客户端如何使用独立 Key。LAG 阶段仅验证一次拒绝未转发和一次获准短对话。入口未配置开机自启，未做现场恢复演练。
 
 在 Node.js 22.18 和 OpenSSL 可用的工作树根运行 `node --test --test-reporter=tap --test-concurrency=1 lag/offline.test.mjs lag/lan.test.mjs`。17 项合成测试只用临时资源和回环连接，不连接真实服务。
 
