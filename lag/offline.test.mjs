@@ -8,7 +8,6 @@ import { request } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { setTimeout as delay } from 'node:timers/promises'
 import { streamText } from './contract.mjs'
 import { openRegistry } from './registry.mjs'
 import { startGateway } from './gateway.mjs'
@@ -469,10 +468,12 @@ const streaming = { ...task, stream: true }
 const sse = { 'Content-Type': 'text/event-stream; charset=utf-8' }
 const done = 'data: [DONE]\n\n'
 const frame = data => 'data: ' + JSON.stringify(data) + '\n\n'
-const delta = (content, finish_reason = null) => frame({ model,
+const delta = (content, finish_reason = null, usage) => frame({ model, usage,
   choices: [{ index: 0, delta: { content }, finish_reason }] })
 const stop = delta(undefined, 'stop')
 const reply = delta('你') + delta('好') + stop + done
+const invalidUsage = ['bad', [], false, 0, { prompt_tokens: null }, { completion_tokens: '9' },
+  { completion_tokens: 8.5 }, { total_tokens: Number.MAX_SAFE_INTEGER + 1 }]
 
 function streamRequest(f, body = streaming) {
   const req = openRequest(f.gateway.port, chat, f.alpha.key)
@@ -648,8 +649,8 @@ test('SAG-AC03: each real UTF-8 delta reaches HTTPS before the next upstream wri
 
 test('SAG-AC03: empty deltas are skipped, whitespace preserved and missing usage remains unknown', async t => {
   const f = await fixture(t)
-  f.respond = res => res.writeHead(200, sse).end(delta(null) + delta('') + delta(' ') +
-    delta(' 你好\n ', 'stop') + done)
+  f.respond = res => res.writeHead(200, sse).end(delta(null) + delta('', null, null) + delta(' ') +
+    delta(' 你好\n ', 'stop', { extra: internal }) + done)
   const res = await streamRequest(f).response
   const raw = await collect(res)
   assert.ok(res.complete && raw.endsWith(done))
@@ -658,6 +659,10 @@ test('SAG-AC03: empty deltas are skipped, whitespace preserved and missing usage
   const row = auditRow(f, res)
   assert.equal(row.result, 'ok')
   assert.deepEqual([row.prompt_tokens, row.completion_tokens, row.total_tokens], [null, null, null])
+  f.respond = res => res.writeHead(200, sse).end(delta('好', 'stop', { ...usage, extra: internal }) + done)
+  const valid = await streamRequest(f).response
+  assert.ok((await collect(valid)).endsWith(done))
+  assert.equal(auditRow(f, valid).completion_tokens, 2)
 })
 
 test('SAG-AC04: before first text, reject upstream status, media, invalid frames and token overrun as JSON', async t => {
@@ -672,6 +677,16 @@ test('SAG-AC04: before first text, reject upstream status, media, invalid frames
   ]
   const badUTF8 = Buffer.from(delta('x') + stop + done)
   badUTF8[badUTF8.indexOf('"x"') + 1] = 0xff
+  for (const invalid of invalidUsage) {
+    f.respond = res => res.writeHead(200, sse).end(delta('你', null, invalid) + stop + done)
+    const result = await f.call(chat, f.alpha.key, { body: streaming })
+    assert.equal(result.status, 502)
+    assert.equal(result.data.error.code, 'invalid_upstream')
+    const row = f.db.audit().at(-1)
+    assert.equal(row.request_id, result.id)
+    assert.equal(row.status, 502)
+    assert.equal(row.result, 'invalid_upstream')
+  }
   for (const invalid of [badUTF8, 'data: {\n\n', 'event: error\n\n', 'data: {}\rdata: {}\n\n', done, stop + done,
     frame({ model, choices: [] }), frame({ model, choices: [{ index: 1, delta: { content: answer } }] }),
     frame({ model, choices: [{ index: 0, delta: { content: [] } }] }),
@@ -699,11 +714,12 @@ test('SAG-AC04: invalid or truncated tails and upstream disconnect cannot produc
   const f = await fixture(t)
   const usageFrame = frame({ model, choices: [], usage })
   const tooMany = stop + frame({ model, choices: [], usage: { completion_tokens: 9 } }) + done
+  const malformed = invalidUsage.map(value => delta(undefined, 'stop', value) + done)
   for (const tail of ['', 'data: ', 'data: {\n\n', stop, done, stop + done.slice(0, -1),
     stop + stop + done, stop + delta('more') + done, stop + done + done, stop + done + 'extra',
     stop + usageFrame + usageFrame + done, delta('', 'length') + done, delta(answer).replace(model, internal),
     stop + frame({ model, choices: [], usage: { prompt_tokens: 0, completion_tokens: -1 } }) + done,
-    tooMany, null]) {
+    ...malformed, tooMany, null]) {
     let upstream
     f.respond = res => {
       upstream = res
@@ -716,6 +732,7 @@ test('SAG-AC04: invalid or truncated tails and upstream disconnect cannot produc
     const raw = await output
     assert.ok(raw.includes('你') && !res.complete)
     const row = auditRow(f, res)
+    if (malformed.includes(tail)) assert.equal(row.result, 'invalid_upstream')
     assert.ok(['invalid_upstream', 'incomplete_response', 'upstream_unreachable',
       'upstream_output_limit'].includes(row.result))
     if (tail === tooMany) {
@@ -766,20 +783,23 @@ test('SAG-AC04: count upstream and reserialized UTF-8 separately including the r
 })
 
 test('SAG-AC04: one deadline includes upload, waiting for headers and progress after the first delta', async t => {
-  const f = await fixture(t, { timeoutMs: 400 })
-  const checked = Promise.withResolvers()
-  const authenticate = f.db.authenticate
-  f.db.authenticate = key => {
-    checked.resolve()
-    return authenticate(key)
-  }
-  const { req, result } = client(f.gateway.port, chat, f.alpha.key)
+  const f = await fixture(t, { timeoutMs: 300 })
   const body = JSON.stringify(streaming)
-  req.write(body.slice(0, -1))
-  await Promise.race([checked.promise, result])
-  await delay(425)
-  req.end('}')
-  assert.equal((await result).status, 504)
+  for (const headers of [{ 'Content-Length': Buffer.byteLength(body) }, { 'Transfer-Encoding': 'chunked' }]) {
+    const { req, result } = client(f.gateway.port, chat, f.alpha.key, { headers })
+    const disconnected = once(req, 'close', { signal: AbortSignal.timeout(1500) })
+    req.write(body.slice(0, -1)) // Never send the last byte or end the upload.
+    const [timeout] = await Promise.all([result, disconnected])
+    assert.equal(timeout.status, 504)
+    assert.equal(timeout.data.error.code, 'upstream_timeout')
+    const upload = f.db.audit().at(-1)
+    assert.equal(upload.request_id, timeout.id)
+    assert.equal(upload.status, 504)
+    assert.equal(upload.result, 'upstream_timeout')
+    assert.equal(upload.forwarded, 0)
+    assert.ok(upload.elapsed_ms >= 290 && upload.elapsed_ms < 1000)
+    t.diagnostic(Object.keys(headers)[0] + ' upload timed out in ' + upload.elapsed_ms + ' ms')
+  }
   assert.equal(f.seen.length, 0)
   f.respond = () => {}
   assert.equal((await f.call(chat, f.alpha.key, { body: streaming })).status, 504)
@@ -796,7 +816,7 @@ test('SAG-AC04: one deadline includes upload, waiting for headers and progress a
   await closed
   const row = auditRow(f, res)
   assert.equal(row.result, 'upstream_timeout')
-  assert.ok(row.elapsed_ms >= 390 && row.elapsed_ms < 1500)
+  assert.ok(row.elapsed_ms >= 290 && row.elapsed_ms < 1500)
   assert.equal(row.completion_tokens, null)
   f.respond = upstreamResponse
   assert.equal((await f.call(health, f.beta.key)).status, 200)

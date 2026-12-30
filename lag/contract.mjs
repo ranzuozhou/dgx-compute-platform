@@ -74,10 +74,14 @@ export function parseJSON(input, upstream = false) {
 
 function readUsage(data, strict = false) {
   const usage = {}
+  const source = data?.usage
+  if (source == null) return usage
+  if (strict) validFrame(typeof source === 'object' && !Array.isArray(source))
   for (const field of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
-    const value = data?.usage?.[field]
+    if (!Object.hasOwn(source, field)) continue
+    const value = source[field]
     if (Number.isSafeInteger(value) && value >= 0) usage[field] = value
-    else if (strict) validFrame(value == null)
+    else if (strict) throw new RequestError(502, 'invalid_upstream')
   }
   return usage
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
+import { on, once } from 'node:events'
 import { request } from 'node:http'
 import { createServer } from 'node:https'
 import { isIPv4 } from 'node:net'
@@ -9,11 +9,29 @@ import { authorize, chatRequest, parseJSON, publicResponse, RequestError, requir
 const loopback = '127.0.0.1'
 const responseLimit = 256 * 1024
 
+// The stream flag is unknown until the whole POST arrives. Bound this wait for
+// both modes without destroying the socket needed to send a JSON rejection.
+async function* upload(req, deadline) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), Math.max(1, Math.ceil(deadline - performance.now())))
+  try {
+    for await (const [chunk] of on(req, 'data', { signal: controller.signal, close: ['end', 'close'] })) {
+      yield chunk
+    }
+    requireThat(req.complete, null, 'client_disconnected')
+    requireThat(performance.now() < deadline, 504, 'upstream_timeout')
+  } catch (error) {
+    if (controller.signal.aborted) throw new RequestError(504, 'upstream_timeout')
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function receive(stream, limit, upstream = false) {
   const chunks = []
   let size = 0
-  // Keep the client socket available for a bounded rejection on oversized input.
-  for await (const chunk of stream.iterator({ destroyOnReturn: upstream })) {
+  for await (const chunk of stream) {
     size += chunk.length
     if (size > limit) {
       throw upstream ? new RequestError(502, 'invalid_upstream') : new RequestError(429, 'input_limit')
@@ -137,7 +155,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
   }
   let busy = false
 
-  async function prepare(req, event) {
+  async function prepare(req, event, deadline) {
     let models = authorize(req, registry, event)
     const headers = req.headersDistinct
     requireThat(!headers.expect && !headers.upgrade && !headers['content-encoding'])
@@ -148,7 +166,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
       requireThat(headers['content-type']?.length === 1 &&
         /^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']))
       requireThat(length <= maxBytes, 429, 'input_limit')
-      const data = parseJSON(await receive(req, maxBytes))
+      const data = parseJSON(await receive(upload(req, deadline), maxBytes))
       // Access can change while the client sends the body.
       models = authorize(req, registry, event)
       if (data?.model === model) event.model = model
@@ -162,6 +180,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
 
   async function handle(req, res) {
     const start = performance.now()
+    const deadline = start + timeoutMs
     const event = { requestId: randomUUID(), startedAt: Date.now(), callerId: null,
       route: null, model: null, forwarded: false, status: 200, result: 'ok' }
     let stream
@@ -177,8 +196,8 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
       res.end(JSON.stringify(data))
     }
     try {
-      const { body, models } = await prepare(req, event)
-      if (body?.stream) stream = streaming(res, event, start + timeoutMs)
+      const { body, models } = await prepare(req, event, deadline)
+      if (body?.stream) stream = streaming(res, event, deadline)
       stream?.check()
       requireThat(!busy, 429, 'busy')
       acquired = true
