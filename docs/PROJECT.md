@@ -21,8 +21,8 @@ DCP 统一管理共享 DGX 算力、模型、运行时和服务版本。平台�
 | 能力与状态 | 消费者与使用场景 | 条件和限制 |
 |---|---|---|
 | 共享推理 · 已验证 | 获准的 Windows 操作者经受控回环转发，用两个独立逻辑客户端顺序访问同一 Nemotron 实例，检查健康、列出模型并完成非流式短对话。模型标识为 `nemotron-3-super`。 | 仅覆盖[收尾记录](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)所列版本、个人本地用途和[最小消费契约](../plans/SCS-shared-compute-services/DESIGN.md#最小消费契约)。转发失败即停，不回退直连。结果不保证当前可用性、并发容量或时延，未验流式输出和工具调用。 |
-| 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 访问同一模型。按[消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)可选非流式 JSON 或 SSE 文本增量。已验证无效 Key 被拒且未转发。 | [网关切换验收](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)限非流式兼容与真实 SSE 传输，未核对流式答案全文相等性。未配置开机自启，已核可回退性，未演练现场恢复。 |
-| 应用接入 · 限定验证 | Local Agent（LA，Windows x86-64）按原配置在[模型服务切换后](../plans/MSR-model-service-replacement/ACCEPTANCE.md)及[网关切换前后](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)各完成一次非流式短对话。 | 未验收 AWI 接入、完整应用功能、性能或并发能力。共享推理的两个逻辑客户端仅用于历史验证。 |
+| 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 访问同一模型。按[消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)可选非流式 JSON 或 SSE 文本增量。已验证无效 Key 被拒且未转发。 | [SOT 现场限定验收](../plans/LAG-lan-api-governance/PLAN.md#sot-现场验收)核实显式 JSON 兼容与缺省参数 SSE 正常完成，可见正文超过 128 token，原样复述有差异。未配置开机自启，已核可回退性，未演练现场恢复。 |
+| 应用接入 · 限定验证 | Local Agent（LA，Windows x86-64）按原配置在[模型服务切换后](../plans/MSR-model-service-replacement/ACCEPTANCE.md)及[SAG 网关切换前后](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)各完成一次非流式短对话。 | 未验收 AWI 接入、完整应用功能、性能或并发能力。共享推理的两个逻辑客户端仅用于历史验证。 |
 
 新增消费者先核对使用条件和授权，再按约复用同一服务。DCP 不开发 LA，不修改其设计、代码或配置。模型扩展或微调按实际需求另行评估。
 
@@ -37,6 +37,8 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 ## 2. 本阶段纳入的需求
 
 ### 当前建设
+
+[SOT #17 · 流式输出与终态修正](https://github.com/ranzuozhou/dgx-compute-platform/issues/17) 已通过 [PR #19](https://github.com/ranzuozhou/dgx-compute-platform/pull/19) 更新网关。[现场结果](../plans/LAG-lan-api-governance/PLAN.md#sot-现场验收)按 Owner 接受的 AC06 限定范围记录。文档与证据按同一运行版本核收，收尾决定由原任务记录。
 
 [DPA #15 · 算力平台工程能力采用](https://github.com/ranzuozhou/dgx-compute-platform/issues/15) 按 V0.1 范围修订工程治理入口。验收时从 AGENTS 和本文件打开同一份[固定 SPE 导航](../AGENTS.md#固定-spe-导航)，核对现行规则、拟用条款和验证依据，从能力域追溯交付限制。对同一候选独立审验，进度和接受决定由原任务记录。保留现有保护，不变更运行资产或服务，不授予访问、调用或运维权限。
 
