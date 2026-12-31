@@ -25,6 +25,10 @@ const minimal = { model, messages: [{ role: 'user', content: prompt }] }
 const task = { ...minimal, stream: false,
   temperature: 0, max_tokens: 8, chat_template_kwargs: { enable_thinking: false } }
 const usage = { prompt_tokens: 6, completion_tokens: 2, total_tokens: 8 }
+// Preserve numeric literals on the wire, before conversion to a JS Number.
+const rounded = ['128.00000000000001', '1000000000000000.01', '1e-400', '-1e-400', '1e-' + '9'.repeat(256)]
+  .map(text => JSON.rawJSON(text))
+const roundedUsage = Object.keys(usage).flatMap(field => rounded.map(value => ({ [field]: value })))
 const windows = process.platform === 'win32'
 let dir, tls
 
@@ -260,7 +264,7 @@ test('A03: exact methods and paths, bounded non-streaming text, no forwarding on
     await f.deny(400, chat, key, { body: { ...task, ...change } })
   }
   for (const field of ['max_tokens', 'max_completion_tokens']) {
-    for (const value of [null, 0, -1, 1.5, true, false, '128', Number.MAX_SAFE_INTEGER + 1]) {
+    for (const value of [null, 0, -1, 1.5, true, false, '128', Number.MAX_SAFE_INTEGER + 1, ...rounded]) {
       await f.deny(400, chat, key, { body: { ...minimal, [field]: value } })
     }
   }
@@ -425,6 +429,18 @@ test('A04: distinguish missing, zero and excessive usage, retaining actual count
   }
   data.choices[0].message.content = ' \n '
   assert.equal((await f.call(chat, f.alpha.key, { body: minimal })).status, 502)
+  for (const invalid of roundedUsage) {
+    const [field] = Object.keys(invalid)
+    const valid = { ...usage }
+    delete valid[field]
+    f.respond = res => res.end(JSON.stringify({ ...completion(), usage: { ...usage, ...invalid } }))
+    for (const body of [minimal, task]) {
+      const result = await f.call(chat, f.alpha.key, { body })
+      assert.equal(result.status, 200)
+      assert.deepEqual(result.data.usage, valid)
+      assert.equal(f.db.audit().at(-1)[field], null)
+    }
+  }
   assert.ok(!readFileSync(f.file).includes(internal))
 })
 
@@ -573,11 +589,14 @@ test('SAG-AC02: authorization, exact input bytes and optional generation paramet
   assert.equal((await f.call(chat, alpha.key, { body: legacy })).status, 200)
   assert.deepEqual(f.seen.at(-1).payload, legacy)
   for (const field of ['max_tokens', 'max_completion_tokens']) {
-    for (const value of [1, 128, 129, Number.MAX_SAFE_INTEGER]) {
+    for (const text of ['1', '128', '129', '9007199254740991', '1.0', '1e2', '1.2e1', '120e-1']) {
+      const value = JSON.rawJSON(text)
       f.respond = res => res.end(JSON.stringify({ ...completion(), usage: { completion_tokens: value } }))
       const body = { ...minimal, [field]: value, temperature: 0.7 }
-      assert.equal((await f.call(chat, alpha.key, { body })).status, 200)
-      assert.deepEqual(f.seen.at(-1).payload, { ...minimal, stream: false, temperature: 0.7, max_tokens: value })
+      const result = await f.call(chat, alpha.key, { body })
+      assert.equal(result.status, 200)
+      assert.equal(result.data.usage.completion_tokens, Number(text))
+      assert.deepEqual(f.seen.at(-1).payload, { ...minimal, stream: false, temperature: 0.7, max_tokens: Number(text) })
     }
   }
   f.respond = res => res.writeHead(200, sse).end(reply)
@@ -743,13 +762,20 @@ test('SAG-AC03: preserve visible text and await EOF and audit for both endings w
       assert.equal(text, expectedFrame(row, 'a') + expectedFrame(row, 'b') + expectedFrame(row, undefined, reason) + done)
     }
   }
-  for (const tail of [delta('好', 'stop', { completion_tokens: 129 }),
-    delta('好', 'length') + usageOnly({ completion_tokens: 129 })]) {
+  const exactUsage = { prompt_tokens: JSON.rawJSON('1.0'), completion_tokens: JSON.rawJSON('1.29e2'),
+    total_tokens: JSON.rawJSON('1300e-1') }
+  for (const [tail, expected] of [
+    [delta('好', 'stop', { completion_tokens: 129 }), [null, 129, null]],
+    [delta('好', 'length') + usageOnly({ completion_tokens: 129 }), [null, 129, null]],
+    [delta('好', 'length', exactUsage), [1, 129, 130]],
+    [delta('好', 'stop') + usageOnly(exactUsage), [1, 129, 130]]
+  ]) {
     f.respond = res => res.writeHead(200, sse).end(tail + done)
     for (const max_completion_tokens of [undefined, 129]) {
       const res = await streamRequest(f, { ...minimal, stream: true, max_completion_tokens }).response
       assert.ok((await collect(res)).endsWith(done))
-      assert.equal(auditRow(f, res).completion_tokens, 129)
+      const row = auditRow(f, res)
+      assert.deepEqual([row.prompt_tokens, row.completion_tokens, row.total_tokens], expected)
     }
   }
 })
@@ -766,7 +792,7 @@ test('SAG-AC04: before first text, reject upstream status, media, invalid frames
   ]
   const badUTF8 = Buffer.from(delta('x') + stop + done)
   badUTF8[badUTF8.indexOf('"x"') + 1] = 0xff
-  for (const invalid of invalidUsage) {
+  for (const invalid of [...invalidUsage, ...roundedUsage]) {
     f.respond = res => res.writeHead(200, sse).end(delta('你', null, invalid) + stop + done)
     const result = await f.call(chat, f.alpha.key, { body: streaming })
     assert.equal(result.status, 502)
@@ -808,20 +834,21 @@ test('SAG-AC04: invalid tails and upstream disconnect cannot produce a terminal 
   const malformed = [...invalidUsage.map(value => delta(undefined, 'stop', value) + done),
     ...[...invalidUsage, undefined, null, {}, { extra: internal }, { completion_tokens: -1 }]
       .map(value => length + usageOnly(value) + done)]
-  for (const tail of ['', 'data: ', 'data: {\n\n', stop, done, stop + done.slice(0, -1),
+  const tails = ['', 'data: ', 'data: {\n\n', stop, done, stop + done.slice(0, -1),
     stop + stop + done, stop + delta('more') + done, stop + done + done, stop + done + 'extra',
     stop + usageFrame + usageFrame + done, delta(answer).replace(model, internal),
     stop + usageOnly({ prompt_tokens: 0, completion_tokens: -1 }) + done,
     length, length + length + done, length + stop + done, stop + length + done, length + done + done,
     length + delta('more') + done, length + done + delta('more'), length + done + usageFrame,
     usageFrame + length + done, length + usageFrame + usageFrame + done, delta('', 'unknown') + done,
-    ...malformed, ...tooMany, null]) {
+    ...malformed, ...tooMany, null]
+  async function checkTail(tail, body) {
     let upstream
     f.respond = res => {
       upstream = res
       res.writeHead(200, sse).write(delta('你'))
     }
-    const res = await streamRequest(f).response
+    const res = await streamRequest(f, body).response
     const output = collect(res)
     if (tail === null) upstream.destroy()
     else upstream.end(tail)
@@ -834,6 +861,22 @@ test('SAG-AC04: invalid tails and upstream disconnect cannot produce a terminal 
     if (tooMany.includes(tail)) {
       assert.equal(row.result, 'upstream_output_limit')
       assert.equal(row.completion_tokens, 9)
+    }
+    return row
+  }
+  for (const tail of tails) await checkTail(tail, streaming)
+  for (const max_tokens of [undefined, 128]) {
+    const body = { ...minimal, stream: true, max_tokens }
+    for (const reason of ['stop', 'length']) {
+      for (const counts of roundedUsage) {
+        const inline = delta(undefined, reason, counts)
+        const separate = delta(undefined, reason) + usageOnly(counts)
+        for (const tail of [inline, separate]) {
+          const row = await checkTail(tail + done, body)
+          assert.equal(row.result, 'invalid_upstream')
+          assert.deepEqual([row.prompt_tokens, row.completion_tokens, row.total_tokens], [null, null, null])
+        }
+      }
     }
   }
   // Valid events, but the HTTP body ends one byte short.

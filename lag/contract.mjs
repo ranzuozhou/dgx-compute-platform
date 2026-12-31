@@ -65,9 +65,24 @@ export function chatRequest(data, model, models) {
   return body
 }
 
+const usageFields = ['prompt_tokens', 'completion_tokens', 'total_tokens']
+
+// A JSON fraction may round to a safe integer (including zero). Check only
+// the digits right of the shifted decimal point, without expanding exponents.
+// NaN leaves rejection or per-field omission to the existing validators.
+function exactTokenNumber(key, value, context) {
+  if (!Number.isSafeInteger(value) ||
+      (key !== 'max_tokens' && key !== 'max_completion_tokens' && !usageFields.includes(key))) return value
+  const [mantissa, exponent = '0'] = context.source.split(/[eE]/)
+  const [whole, fraction = ''] = mantissa.split('.')
+  const places = fraction.length - Number(exponent)
+  return places > 0 && /[1-9]/.test((whole + fraction).slice(-places)) ? NaN : value
+}
+
 export function parseJSON(input, upstream = false) {
   try {
-    return JSON.parse(typeof input === 'string' ? input : new TextDecoder('utf-8', { fatal: true }).decode(input))
+    const text = typeof input === 'string' ? input : new TextDecoder('utf-8', { fatal: true }).decode(input)
+    return JSON.parse(text, exactTokenNumber)
   } catch {
     throw upstream ? new RequestError(502, 'invalid_upstream') : new RequestError(400, 'invalid_json')
   }
@@ -78,7 +93,7 @@ function readUsage(data, strict = false) {
   const source = data?.usage
   if (source == null) return usage
   if (strict) validFrame(typeof source === 'object' && !Array.isArray(source))
-  for (const field of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
+  for (const field of usageFields) {
     if (!Object.hasOwn(source, field)) continue
     const value = source[field]
     if (Number.isSafeInteger(value) && value >= 0) usage[field] = value
