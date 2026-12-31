@@ -71,21 +71,29 @@ function streaming(res, event, deadline) {
     signal.throwIfAborted()
   }
 
-  const terminal = streamFrame(event) + 'data: [DONE]\n\n'
   return {
-    signal, check, terminal,
-    async relay(incoming, maxTokens) {
+    signal, check,
+    async relay(incoming, requestedTokens) {
       // An upstream reset must also break a wait for a slow client's drain.
       incoming.once('aborted', () => controller.abort(new RequestError(502, 'upstream_unreachable')))
-      let remaining = responseLimit - Buffer.byteLength(terminal)
-      for await (const content of streamText(incoming, event, maxTokens, responseLimit)) {
+      // Keep the exact stop boundary until the actual ending is known.
+      let terminal, reserved
+      let remaining = responseLimit
+      function reserveTerminal(reason) {
+        terminal = streamFrame(event, undefined, reason) + 'data: [DONE]\n\n'
+        reserved = Buffer.byteLength(terminal)
+        requireThat(remaining >= reserved, 429, 'output_limit')
+      }
+      reserveTerminal('stop')
+      for await (const content of streamText(incoming, event, requestedTokens, responseLimit, reserveTerminal)) {
         check()
         const frame = streamFrame(event, content)
         remaining -= Buffer.byteLength(frame)
-        requireThat(remaining >= 0, 429, 'output_limit')
+        requireThat(remaining >= reserved, 429, 'output_limit')
         if (!res.headersSent) res.writeHead(200, responseHeaders(event, 'text/event-stream'))
         if (!res.write(frame)) await once(res, 'drain', { signal })
       }
+      return terminal
     },
     dispose() {
       clearTimeout(timer)
@@ -148,12 +156,12 @@ export function lanBinding({ host, client, port }) {
 // Only omission of all three LAN options selects the original offline listener.
 // The caller owns the registry and closes it after awaiting gateway.close().
 export async function startGateway({ registry, key, cert, upstreamPort, model, host, client, port,
-  maxBytes = 16_384, maxTokens = 128, timeoutMs = 60_000 }) {
+  maxBytes = 16_384, timeoutMs = 60_000 }) {
   const binding = [host, client, port].every(value => value === undefined)
     ? { host: loopback, client: loopback, port: 0 }
     : lanBinding({ host, client, port })
   if (!key || !cert || !bounded(upstreamPort, 65_535) || !bounded(timeoutMs, 60_000) ||
-      !bounded(maxBytes, 16_384) || !bounded(maxTokens, 128) ||
+      !bounded(maxBytes, 16_384) ||
       typeof model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(model)) {
     throw new Error('Invalid gateway configuration')
   }
@@ -175,7 +183,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
       // Access can change while the client sends the body.
       models = authorize(req, registry, event)
       if (data?.model === model) event.model = model
-      body = chatRequest(data, model, models, maxTokens)
+      body = chatRequest(data, model, models)
     } else {
       requireThat(!headers['transfer-encoding'] && length === 0)
     }
@@ -215,7 +223,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
         stream.check()
         audit()
         stream.check()
-        res.end(stream.terminal)
+        res.end(buffer)
         await closed
         stream.signal.throwIfAborted()
       } else {

@@ -21,7 +21,8 @@ const access = { routes: ['health', 'models', 'chat'], models: [model] }
 const prompt = 'synthetic-input-marker'
 const answer = 'synthetic-output-marker'
 const internal = 'synthetic-private-marker'
-const task = { model, messages: [{ role: 'user', content: prompt }], stream: false,
+const minimal = { model, messages: [{ role: 'user', content: prompt }] }
+const task = { ...minimal, stream: false,
   temperature: 0, max_tokens: 8, chat_template_kwargs: { enable_thinking: false } }
 const usage = { prompt_tokens: 6, completion_tokens: 2, total_tokens: 8 }
 const windows = process.platform === 'win32'
@@ -115,9 +116,8 @@ async function fixture(t, options = {}, retention = {}) {
     let text = ''
     for await (const chunk of req) text += chunk
     const payload = text ? JSON.parse(text) : null
-    seen.push({ id: req.headers['x-request-id'], method: req.method, path: req.url,
-      hasAuth: !!req.headers.authorization, hasExtra: !!req.headers['x-extra'],
-      model: payload?.model, limit: payload?.max_tokens, stream: payload?.stream })
+    seen.push({ id: req.headers['x-request-id'], method: req.method, path: req.url, payload,
+      hasAuth: !!req.headers.authorization, hasExtra: !!req.headers['x-extra'] })
     f.respond(res, req.url)
   })
   upstream.listen(0, host)
@@ -241,7 +241,7 @@ test('A02: missing or unavailable registration never grants access', async t => 
 })
 
 test('A03: exact methods and paths, bounded non-streaming text, no forwarding on rejection', async t => {
-  const f = await fixture(t, { maxBytes: 512, maxTokens: 8 })
+  const f = await fixture(t, { maxBytes: 512 })
   const key = f.alpha.key
   for (const path of ['/admin', '/v1/models?raw=true', '/v1//models', '/%68ealth', '/health/']) {
     await f.deny(404, path, key)
@@ -252,13 +252,21 @@ test('A03: exact methods and paths, bounded non-streaming text, no forwarding on
   await f.deny(400, chat, key, { headers: { 'Content-Type': 'text/plain' } })
   await f.deny(400, chat, key, { body: '{' })
   await f.deny(403, chat, key, { body: { ...task, model: internal } })
-  await f.deny(429, chat, key, { body: { ...task, max_tokens: 9 } })
   await f.deny(429, chat, key, { body: 'x'.repeat(513) })
   await f.deny(429, chat, key, { body: 'x'.repeat(513), headers: { 'Transfer-Encoding': 'chunked' } })
-  for (const change of [{ stream: 'true' }, { tools: [] }, { temperature: 3 }, { max_tokens: 0 },
+  for (const change of [{ stream: 'true' }, { tools: [] }, { temperature: 3 }, { temperature: null },
     { max_completion_tokens: 2 }, { messages: [] }, { messages: [{ role: 'tool', content: prompt }] },
-    { messages: [{ role: 'user', content: [prompt] }] }, { chat_template_kwargs: { enable_thinking: true } }]) {
+    { messages: [{ role: 'user', content: [prompt] }] }]) {
     await f.deny(400, chat, key, { body: { ...task, ...change } })
+  }
+  for (const field of ['max_tokens', 'max_completion_tokens']) {
+    for (const value of [null, 0, -1, 1.5, true, false, '128', Number.MAX_SAFE_INTEGER + 1]) {
+      await f.deny(400, chat, key, { body: { ...minimal, [field]: value } })
+    }
+  }
+  for (const template of [null, {}, [], { enable_thinking: null }, { enable_thinking: 0 },
+    { enable_thinking: 'true' }, { enable_thinking: false, thinking_budget: 1 }]) {
+    await f.deny(400, chat, key, { body: { ...minimal, chat_template_kwargs: template } })
   }
   assert.equal(f.seen.length, 0)
   assert.ok(!JSON.stringify(f.db.audit()).includes(internal))
@@ -295,9 +303,7 @@ test('A03/A04: correlate the three routes, forwarding counts and actual usage wi
   assert.equal(reply.data.choices[0].message.content, answer)
   assert.deepEqual(reply.data.usage, usage)
   assert.deepEqual(f.seen.map(r => [r.path, r.method]), [[health, 'GET'], [models, 'GET'], [chat, 'POST']])
-  assert.equal(f.seen[2].limit, 8)
-  assert.equal(f.seen[2].stream, false)
-  assert.equal(f.seen[2].model, model)
+  assert.deepEqual(f.seen[2].payload, task)
   assert.ok(f.seen.every(r => !r.hasAuth && !r.hasExtra))
   const ids = [live.id, list.id, reply.id]
   assert.equal(new Set(ids).size, 3)
@@ -378,7 +384,7 @@ test('A03/A04: limit in flight, absolute timeout before and during response, rec
   assert.equal(f.db.audit().length, 5)
 })
 
-test('A04: unknown usage is not zero, incomplete or over-budget replies retain actual counts', async t => {
+test('A04: distinguish missing, zero and excessive usage, retaining actual counts on failure', async t => {
   const f = await fixture(t)
   const data = completion()
   f.respond = res => res.end(JSON.stringify(data))
@@ -410,6 +416,15 @@ test('A04: unknown usage is not zero, incomplete or over-budget replies retain a
   assert.equal(row.completion_tokens, 2)
   assert.equal(f.seen.length, 6)
   assert.equal(f.db.audit().length, 6)
+  for (const count of [undefined, 0, 129]) {
+    data.usage = count === undefined ? undefined : { completion_tokens: count }
+    const result = await f.call(chat, f.alpha.key, { body: minimal })
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.data.usage, data.usage)
+    assert.equal(f.db.audit().at(-1).completion_tokens, count ?? null)
+  }
+  data.choices[0].message.content = ' \n '
+  assert.equal((await f.call(chat, f.alpha.key, { body: minimal })).status, 502)
   assert.ok(!readFileSync(f.file).includes(internal))
 })
 
@@ -471,6 +486,8 @@ const frame = data => 'data: ' + JSON.stringify(data) + '\n\n'
 const delta = (content, finish_reason = null, usage) => frame({ model, usage,
   choices: [{ index: 0, delta: { content }, finish_reason }] })
 const stop = delta(undefined, 'stop')
+const length = delta(undefined, 'length')
+const usageOnly = usage => frame({ model, choices: [], usage })
 const reply = delta('你') + delta('好') + stop + done
 const invalidUsage = ['bad', [], false, 0, { prompt_tokens: null }, { completion_tokens: '9' },
   { completion_tokens: 8.5 }, { total_tokens: Number.MAX_SAFE_INTEGER + 1 }]
@@ -500,7 +517,8 @@ async function collect(res) {
   }
   assert.ok(!raw.includes(internal))
   if (!res.complete) {
-    assert.ok(!raw.includes('[DONE]') && !raw.includes('"finish_reason":"stop"') && !raw.includes('"error"'))
+    assert.ok(!raw.includes('[DONE]') && !raw.includes('"finish_reason":"stop"') &&
+      !raw.includes('"finish_reason":"length"') && !raw.includes('"error"'))
   }
   return raw
 }
@@ -514,7 +532,12 @@ function auditRow(f, res) {
   return rows[0]
 }
 
-test('SAG-AC02: streaming uses existing authorization and exact byte and token budgets', async t => {
+function expectedFrame(row, content, finish_reason = null) {
+  return frame({ id: 'chatcmpl-' + row.request_id, object: 'chat.completion.chunk',
+    created: Math.floor(row.started_at / 1000), model, choices: [{ index: 0, delta: { content }, finish_reason }] })
+}
+
+test('SAG-AC02: authorization, exact input bytes and optional generation parameters on the wire', async t => {
   const f = await fixture(t)
   const { db, alpha, beta } = f
   const options = { body: streaming }
@@ -535,19 +558,39 @@ test('SAG-AC02: streaming uses existing authorization and exact byte and token b
   db.revoke('beta', beta.keyId)
   await f.deny(401, chat, beta.key, options)
   await f.deny(403, chat, alpha.key, { body: { ...streaming, model: internal } })
-  await f.deny(429, chat, alpha.key, { body: { ...streaming, max_tokens: 129 } })
   const text = JSON.stringify({ model, messages: [{ role: 'user', content: '问好' }],
     stream: true, max_completion_tokens: 128 })
   const exact = text + ' '.repeat(16_384 - Buffer.byteLength(text))
   await f.deny(429, chat, alpha.key, { body: exact + ' ' })
   await f.deny(429, chat, alpha.key, { body: exact + ' ', headers: { 'Transfer-Encoding': 'chunked' } })
   assert.equal(f.seen.length, 0)
-  const plain = await f.call(chat, alpha.key, { body: { model, messages: task.messages } })
-  assert.equal(plain.data.choices[0].message.content, answer)
+  for (const body of [minimal, { ...minimal, stream: false }]) {
+    const plain = await f.call(chat, alpha.key, { body })
+    assert.equal(plain.data.choices[0].message.content, answer)
+    assert.deepEqual(f.seen.at(-1).payload, { ...minimal, stream: false, temperature: 0 })
+  }
+  const legacy = { ...task, max_tokens: 128 }
+  assert.equal((await f.call(chat, alpha.key, { body: legacy })).status, 200)
+  assert.deepEqual(f.seen.at(-1).payload, legacy)
+  for (const field of ['max_tokens', 'max_completion_tokens']) {
+    for (const value of [1, 128, 129, Number.MAX_SAFE_INTEGER]) {
+      f.respond = res => res.end(JSON.stringify({ ...completion(), usage: { completion_tokens: value } }))
+      const body = { ...minimal, [field]: value, temperature: 0.7 }
+      assert.equal((await f.call(chat, alpha.key, { body })).status, 200)
+      assert.deepEqual(f.seen.at(-1).payload, { ...minimal, stream: false, temperature: 0.7, max_tokens: value })
+    }
+  }
   f.respond = res => res.writeHead(200, sse).end(reply)
   const response = await streamRequest(f, exact).response
   assert.ok((await collect(response)).endsWith(done))
-  assert.deepEqual(f.seen.map(r => [r.stream, r.limit]), [[false, 128], [true, 128]])
+  assert.deepEqual(f.seen.at(-1).payload, { model, messages: JSON.parse(text).messages,
+    stream: true, temperature: 0, max_tokens: 128 })
+  for (const options of [{}, { chat_template_kwargs: { enable_thinking: true } },
+    { chat_template_kwargs: { enable_thinking: false } }]) {
+    const body = { ...minimal, stream: true, ...options }
+    assert.ok((await collect(await streamRequest(f, body).response)).endsWith(done))
+    assert.deepEqual(f.seen.at(-1).payload, { ...body, temperature: 0 })
+  }
 })
 
 test('SAG-AC02/04: check model rights before and after upload and never forward an aborted body', async t => {
@@ -596,10 +639,6 @@ test('SAG-AC03: each real UTF-8 delta reaches HTTPS before the next upstream wri
   const upstream = await Promise.race([arrived.promise, response])
   const start = f.db.audit()[0]
   assert.equal(start.result, 'pending')
-  const meta = { id: 'chatcmpl-' + start.request_id, object: 'chat.completion.chunk',
-    created: Math.floor(start.started_at / 1000), model }
-  const expected = (content, finish_reason = null) => frame({ ...meta, choices: [
-    { index: 0, delta: { content }, finish_reason }] })
   const first = Buffer.from(frame({ model, id: internal, choices: [{ index: 0, logprobs: internal,
     delta: { content: '你', reasoning_content: internal } }] })
     .replace(',"choices"', ',\r\ndata: "choices"').replace('\n\n', '\r\n\r\n'))
@@ -626,18 +665,18 @@ test('SAG-AC03: each real UTF-8 delta reaches HTTPS before the next upstream wri
     }
     assert.equal(raw, expectedFrame)
   }
-  await expectFrame(expected('你'))
+  await expectFrame(expectedFrame(start, '你'))
   assert.equal((await f.deny(429, chat, f.beta.key, { body: streaming })).result, 'busy')
   upstream.write(delta('好'))
-  await expectFrame(expected('好'))
+  await expectFrame(expectedFrame(start, '好'))
   assert.equal(f.db.audit()[0].result, 'pending')
-  upstream.end(stop + frame({ model, choices: [], usage: { ...usage, extra: internal } }) + done)
+  upstream.end(stop + usageOnly({ ...usage, extra: internal }) + done)
   let tail = ''
   for await (const chunk of reader) tail += chunk
-  assert.equal(tail, expected(undefined, 'stop') + done)
+  assert.equal(tail, expectedFrame(start, undefined, 'stop') + done)
   assert.ok(res.complete)
-  assert.deepEqual(f.seen, [{ id: start.request_id, path: chat, method: 'POST', model, limit: 8,
-    stream: true, hasAuth: false, hasExtra: false }])
+  assert.deepEqual(f.seen, [{ id: start.request_id, path: chat, method: 'POST', payload: streaming,
+    hasAuth: false, hasExtra: false }])
   const row = auditRow(f, res)
   assert.equal(row.request_id, start.request_id)
   assert.deepEqual([row.caller_id, row.model, row.route, row.result], ['alpha', model, 'chat', 'ok'])
@@ -647,7 +686,7 @@ test('SAG-AC03: each real UTF-8 delta reaches HTTPS before the next upstream wri
   for (const value of [f.alpha.key, prompt, '你', '好', internal]) assert.ok(!bytes.includes(value))
 })
 
-test('SAG-AC03: empty deltas are skipped, whitespace preserved and missing usage remains unknown', async t => {
+test('SAG-AC03: preserve visible text and await EOF and audit for both endings with optional usage', async t => {
   const f = await fixture(t)
   f.respond = res => res.writeHead(200, sse).end(delta(null) + delta('', null, null) + delta(' ') +
     delta(' 你好\n ', 'stop', { extra: internal }) + done)
@@ -663,6 +702,56 @@ test('SAG-AC03: empty deltas are skipped, whitespace preserved and missing usage
   const valid = await streamRequest(f).response
   assert.ok((await collect(valid)).endsWith(done))
   assert.equal(auditRow(f, valid).completion_tokens, 2)
+
+  const end = ServerResponse.prototype.end
+  const endings = []
+  t.mock.method(ServerResponse.prototype, 'end', function (...args) {
+    if (this.socket?.encrypted) endings.push(f.db.audit().at(-1).result)
+    return end.apply(this, args)
+  })
+  for (const [reason, result] of [['stop', 'ok'], ['length', 'truncated']]) {
+    for (const count of [undefined, 0, 129]) {
+      const tail = count === 129 ? usageOnly({ prompt_tokens: 6, completion_tokens: count,
+        total_tokens: 135, completion_tokens_details: { reasoning_tokens: 100 } }) : ''
+      const inline = count === 0 ? { completion_tokens: 0 } : undefined
+      let upstream
+      f.respond = res => {
+        upstream = res
+        res.writeHead(200, sse).write(delta('a') + delta('b', reason, inline) + tail + done)
+      }
+      const res = await streamRequest(f, { ...minimal, stream: true }).response
+      checkStream(res)
+      const reader = res[Symbol.asyncIterator]()
+      let text = ''
+      while (!text.includes('"content":"b"')) {
+        const part = await reader.next()
+        assert.ok(!part.done)
+        text += part.value
+      }
+      const pending = f.db.audit().at(-1)
+      assert.equal(pending.result, 'pending')
+      assert.deepEqual(endings, [])
+      assert.ok(!text.includes(reason) && !text.includes('[DONE]'))
+      upstream.end()
+      for await (const chunk of reader) text += chunk
+      assert.ok(res.complete)
+      assert.deepEqual(endings.splice(0), [result])
+      const row = auditRow(f, res)
+      assert.equal(row.request_id, pending.request_id)
+      assert.equal(row.result, result)
+      assert.equal(row.completion_tokens, count ?? null)
+      assert.equal(text, expectedFrame(row, 'a') + expectedFrame(row, 'b') + expectedFrame(row, undefined, reason) + done)
+    }
+  }
+  for (const tail of [delta('好', 'stop', { completion_tokens: 129 }),
+    delta('好', 'length') + usageOnly({ completion_tokens: 129 })]) {
+    f.respond = res => res.writeHead(200, sse).end(tail + done)
+    for (const max_completion_tokens of [undefined, 129]) {
+      const res = await streamRequest(f, { ...minimal, stream: true, max_completion_tokens }).response
+      assert.ok((await collect(res)).endsWith(done))
+      assert.equal(auditRow(f, res).completion_tokens, 129)
+    }
+  }
 })
 
 test('SAG-AC04: before first text, reject upstream status, media, invalid frames and token overrun as JSON', async t => {
@@ -690,7 +779,9 @@ test('SAG-AC04: before first text, reject upstream status, media, invalid frames
   for (const invalid of [badUTF8, 'data: {\n\n', 'event: error\n\n', 'data: {}\rdata: {}\n\n', done, stop + done,
     frame({ model, choices: [] }), frame({ model, choices: [{ index: 1, delta: { content: answer } }] }),
     frame({ model, choices: [{ index: 0, delta: { content: [] } }] }),
-    delta(internal).replace(model, internal), delta(internal, 'length')]) {
+    delta(internal).replace(model, internal), delta(internal, 'unknown') + done, usageOnly(usage) + stop + done,
+    ...['stop', 'length'].map(finish_reason => frame({ model, choices: [{ index: 0, finish_reason,
+      delta: { reasoning_content: internal, tool_calls: [internal] } }] }) + done)]) {
     cases.push([502, res => res.writeHead(200, sse).end(invalid)])
   }
   cases.push([429, res => res.writeHead(200, sse).end(frame({ model, usage: { completion_tokens: 9 },
@@ -710,16 +801,21 @@ test('SAG-AC04: before first text, reject upstream status, media, invalid frames
   assert.ok(!readFileSync(f.file).includes(internal))
 })
 
-test('SAG-AC04: invalid or truncated tails and upstream disconnect cannot produce success', async t => {
+test('SAG-AC04: invalid tails and upstream disconnect cannot produce a terminal pair', async t => {
   const f = await fixture(t)
-  const usageFrame = frame({ model, choices: [], usage })
-  const tooMany = stop + frame({ model, choices: [], usage: { completion_tokens: 9 } }) + done
-  const malformed = invalidUsage.map(value => delta(undefined, 'stop', value) + done)
+  const usageFrame = usageOnly(usage)
+  const tooMany = [stop, length].map(ending => ending + usageOnly({ completion_tokens: 9 }) + done)
+  const malformed = [...invalidUsage.map(value => delta(undefined, 'stop', value) + done),
+    ...[...invalidUsage, undefined, null, {}, { extra: internal }, { completion_tokens: -1 }]
+      .map(value => length + usageOnly(value) + done)]
   for (const tail of ['', 'data: ', 'data: {\n\n', stop, done, stop + done.slice(0, -1),
     stop + stop + done, stop + delta('more') + done, stop + done + done, stop + done + 'extra',
-    stop + usageFrame + usageFrame + done, delta('', 'length') + done, delta(answer).replace(model, internal),
-    stop + frame({ model, choices: [], usage: { prompt_tokens: 0, completion_tokens: -1 } }) + done,
-    ...malformed, tooMany, null]) {
+    stop + usageFrame + usageFrame + done, delta(answer).replace(model, internal),
+    stop + usageOnly({ prompt_tokens: 0, completion_tokens: -1 }) + done,
+    length, length + length + done, length + stop + done, stop + length + done, length + done + done,
+    length + delta('more') + done, length + done + delta('more'), length + done + usageFrame,
+    usageFrame + length + done, length + usageFrame + usageFrame + done, delta('', 'unknown') + done,
+    ...malformed, ...tooMany, null]) {
     let upstream
     f.respond = res => {
       upstream = res
@@ -735,10 +831,24 @@ test('SAG-AC04: invalid or truncated tails and upstream disconnect cannot produc
     if (malformed.includes(tail)) assert.equal(row.result, 'invalid_upstream')
     assert.ok(['invalid_upstream', 'incomplete_response', 'upstream_unreachable',
       'upstream_output_limit'].includes(row.result))
-    if (tail === tooMany) {
+    if (tooMany.includes(tail)) {
       assert.equal(row.result, 'upstream_output_limit')
       assert.equal(row.completion_tokens, 9)
     }
+  }
+  // Valid events, but the HTTP body ends one byte short.
+  const incomplete = delta('你', 'length') + done
+  f.respond = res => res.writeHead(200, { ...sse, 'Content-Length': Buffer.byteLength(incomplete) + 1,
+    Connection: 'close' }).end(incomplete)
+  const res = await streamRequest(f).response
+  assert.ok((await collect(res)).includes('你') && !res.complete)
+  assert.equal(auditRow(f, res).result, 'upstream_unreachable')
+  for (const reason of ['stop', 'length']) {
+    f.respond = res => res.writeHead(200, sse).end(delta(' \t', reason) + done)
+    const blank = await streamRequest(f).response
+    await collect(blank)
+    assert.ok(!blank.complete)
+    assert.equal(auditRow(f, blank).result, 'incomplete_response')
   }
   f.respond = upstreamResponse
   assert.equal((await f.call(health, f.beta.key)).status, 200)
@@ -780,6 +890,55 @@ test('SAG-AC04: count upstream and reserialized UTF-8 separately including the r
       assert.equal(res.statusCode, 429)
     }
   }
+  // The longer reason costs two extra bytes. It may only be known after
+  // earlier content has already reached the client.
+  const available = limit - overhead - 2
+  const chinese = '文'.repeat(Math.floor(available / 3)) + 'a'.repeat(available % 3)
+  // A reason on the first text frame is already known before sending headers.
+  f.respond = res => res.writeHead(200, sse).end(delta(chinese + 'x', 'length') + done)
+  const overflow = await f.call(chat, f.alpha.key, { body: streaming })
+  assert.equal(overflow.status, 429)
+  assert.equal(overflow.data.error.code, 'output_limit')
+  for (const extra of ['', 'x', 'xx']) {
+    let upstream
+    f.respond = res => {
+      upstream = res
+      res.writeHead(200, sse).write(delta(chinese + extra))
+    }
+    const res = await streamRequest(f).response
+    const output = collect(res)
+    upstream.end(length + done)
+    const text = await output
+    assert.equal(res.complete, !extra)
+    assert.equal(auditRow(f, res).result, extra ? 'output_limit' : 'truncated')
+    if (!extra) {
+      assert.equal(Buffer.byteLength(text), limit)
+      assert.ok(text.includes(chinese) && text.includes('"finish_reason":"length"') && text.endsWith(done))
+    }
+  }
+  const hidden = frame({ model, choices: [{ index: 0, delta: { reasoning: internal } }] }) + stop + done
+  for (const extra of [0, 1]) {
+    const wire = hidden.replace(internal, 'x'.repeat(limit - hidden.length + internal.length + extra))
+    f.respond = res => res.writeHead(200, sse).end(wire)
+    const result = await f.call(chat, f.alpha.key, { body: streaming })
+    assert.equal(result.status, extra ? 429 : 502)
+    assert.equal(result.data.error.code, extra ? 'output_limit' : 'incomplete_response')
+  }
+  const parts = Array.from({ length: 1000 }, (_, i) => '第' + i + '段\n')
+  f.respond = res => {
+    res.writeHead(200, sse)
+    for (const part of parts) res.write(delta(part))
+    res.end(stop + usageOnly({ completion_tokens: 129 }) + done)
+  }
+  const long = await streamRequest(f, { ...minimal, stream: true }).response
+  const text = await collect(long)
+  assert.ok(long.complete && text.endsWith(done))
+  const frames = text.slice(0, -done.length).trimEnd().split('\n\n').map(line => JSON.parse(line.slice(6)))
+  assert.equal(frames.pop().choices[0].finish_reason, 'stop')
+  assert.deepEqual(frames.map(item => item.choices[0].delta.content), parts)
+  assert.equal(auditRow(f, long).completion_tokens, 129)
+  t.diagnostic('Visible frames: ' + parts.length + ', SSE bytes: ' + Buffer.byteLength(text) +
+    ', synthetic completion_tokens: 129')
 })
 
 async function stalledUploads(t, f, expectedMs) {
@@ -839,6 +998,22 @@ test('SAG-AC04: one deadline includes upload, waiting for headers and progress a
   assert.equal(row.result, 'upstream_timeout')
   assert.ok(row.elapsed_ms >= 290 && row.elapsed_ms < 1500)
   assert.equal(row.completion_tokens, null)
+  for (const visible of [false, true]) {
+    const chunk = visible ? delta('增量') : frame({ model, choices: [{ index: 0, delta: { reasoning: internal } }] })
+    f.respond = res => {
+      res.writeHead(200, sse).write(chunk)
+      const timer = setInterval(() => res.write(chunk), 40)
+      res.on('close', () => clearInterval(timer))
+    }
+    if (visible) {
+      const partial = await streamRequest(f).response
+      const text = await collect(partial)
+      assert.ok(!partial.complete && text.split('增量').length > 2)
+    } else {
+      assert.equal((await f.call(chat, f.alpha.key, { body: streaming })).status, 504)
+    }
+    assert.equal(f.db.audit().at(-1).result, 'upstream_timeout')
+  }
   f.respond = upstreamResponse
   assert.equal((await f.call(health, f.beta.key)).status, 200)
 })
@@ -873,6 +1048,29 @@ test('SAG-AC04: cancellation before upstream headers and after a delta closes up
     assert.equal(row.status, partial ? 200 : null)
     assert.ok(row.elapsed_ms < 1200)
   }
+  const end = ServerResponse.prototype.end
+  let attempts = 0
+  t.mock.method(ServerResponse.prototype, 'end', function (data, ...args) {
+    if (this.socket?.encrypted && data?.includes('[DONE]')) {
+      attempts++
+      this.write(data.slice(0, 6))
+      return this.destroy()
+    }
+    return end.call(this, data, ...args)
+  })
+  let upstream
+  f.respond = res => {
+    upstream = res
+    res.writeHead(200, sse).write(delta('你'))
+  }
+  const res = await streamRequest(f).response
+  const output = collect(res)
+  upstream.end(length + done)
+  assert.ok((await output).includes('你') && !res.complete)
+  f.respond = upstreamResponse
+  assert.equal((await f.call(health, f.beta.key)).status, 200)
+  assert.equal(attempts, 1)
+  assert.equal(auditRow(f, res).result, 'client_disconnected')
 })
 
 test('SAG-AC04: downstream backpressure gates later frames and is bounded by the same timeout', async t => {
@@ -921,14 +1119,16 @@ test('SAG-AC04: failed pending or final audit never authorizes forwarding or the
     res.writeHead(200, sse).write(delta('你'))
   }
   f.db.record = event => {
-    if (event.result === 'ok') throw new Error(internal)
+    if (event.result === 'ok' || event.result === 'truncated') throw new Error(internal)
     record(event)
   }
-  const res = await streamRequest(f).response
-  const output = collect(res)
-  upstream.end(stop + done)
-  assert.ok((await output).includes('你') && !res.complete)
-  assert.equal(auditRow(f, res).result, 'registry_unavailable')
+  for (const ending of [stop, length]) {
+    const res = await streamRequest(f).response
+    const output = collect(res)
+    upstream.end(ending + done)
+    assert.ok((await output).includes('你') && !res.complete)
+    assert.equal(auditRow(f, res).result, 'registry_unavailable')
+  }
   assert.ok(!readFileSync(f.file).includes(internal))
   f.db.record = record
   f.respond = upstreamResponse
@@ -938,7 +1138,7 @@ test('SAG-AC04: failed pending or final audit never authorizes forwarding or the
 test('SAG-AC04: synchronous audit cost cannot bypass the deadline or misreport forwarding', async t => {
   const f = await fixture(t, { timeoutMs: 250 })
   const record = f.db.record
-  for (const slow of ['pending', 'ok']) {
+  for (const slow of ['pending', 'ok', 'truncated']) {
     f.db.record = event => {
       record(event)
       if (event.result === slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 275)
@@ -954,7 +1154,7 @@ test('SAG-AC04: synchronous audit cost cannot bypass the deadline or misreport f
       }
       const res = await streamRequest(f).response
       const output = collect(res)
-      upstream.end(stop + done)
+      upstream.end((slow === 'truncated' ? length : stop) + done)
       assert.ok((await output).includes('你') && !res.complete)
       assert.equal(auditRow(f, res).result, 'upstream_timeout')
     }
