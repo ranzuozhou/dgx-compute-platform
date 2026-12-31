@@ -134,14 +134,11 @@ function validFrame(condition) {
 
 // Split only on LF bytes. This keeps both split CRLF and split multibyte
 // characters intact until a complete line can be decoded strictly.
-async function* dataEvents(incoming, limit) {
+async function* dataEvents(incoming) {
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-  let remaining = limit
   let parts = []
   let lines = []
   for await (const chunk of incoming) {
-    remaining -= chunk.length
-    requireThat(remaining >= 0, 429, 'output_limit')
     let start = 0
     for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, start)) {
       parts.push(chunk.subarray(start, i))
@@ -179,7 +176,7 @@ export function streamFrame(event, content, finishReason = 'stop') {
   return 'data: ' + JSON.stringify(chunk) + '\n\n'
 }
 
-export async function* streamText(incoming, event, requestedTokens, limit, reserveTerminal) {
+export async function* streamText(incoming, event, requestedTokens) {
   const types = incoming.headersDistinct['content-type']
   validFrame(types?.length === 1 && !incoming.headersDistinct['content-encoding'] &&
     /^text\/event-stream(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(types[0]))
@@ -187,7 +184,7 @@ export async function* streamText(incoming, event, requestedTokens, limit, reser
   let finishReason
   let usageTail = false
   let done = false
-  for await (const value of dataEvents(incoming, limit)) {
+  for await (const value of dataEvents(incoming)) {
     validFrame(!done)
     if (value === '[DONE]') {
       validFrame(finishReason)
@@ -215,7 +212,6 @@ export async function* streamText(incoming, event, requestedTokens, limit, reser
     if (choice.finish_reason != null) {
       finishReason = choice.finish_reason
       requireThat(finishReason === 'stop' || finishReason === 'length', 502, 'incomplete_response')
-      reserveTerminal?.(finishReason)
     }
     if (delta.content) {
       if (delta.content.trim()) hasText = true

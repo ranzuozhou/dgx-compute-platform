@@ -8,6 +8,7 @@ import { request } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { streamText } from './contract.mjs'
 import { openRegistry } from './registry.mjs'
 import { startGateway } from './gateway.mjs'
@@ -666,7 +667,7 @@ test('SAG-AC03: each real UTF-8 delta reaches HTTPS before the next upstream wri
   const wire = Buffer.concat([first, Buffer.from(delta('好') + stop + done)])
   const fragmented = { headersDistinct: { 'content-type': ['text/event-stream'] }, complete: true,
     async *[Symbol.asyncIterator]() { for (const byte of wire) yield Buffer.of(byte) } }
-  assert.deepEqual(await Array.fromAsync(streamText(fragmented, { model }, 8, wire.length)), ['你', '好'])
+  assert.deepEqual(await Array.fromAsync(streamText(fragmented, { model }, 8)), ['你', '好'])
   upstream.write(first.subarray(0, cut))
   await new Promise(resolve => setImmediate(resolve))
   upstream.write(first.subarray(cut, -1))
@@ -897,91 +898,80 @@ test('SAG-AC04: invalid tails and upstream disconnect cannot produce a terminal 
   assert.equal((await f.call(health, f.beta.key)).status, 200)
 })
 
-test('SAG-AC04: count upstream and reserialized UTF-8 separately including the reserved terminal pair', async t => {
+test('SOT: upstream and downstream cross the old byte boundary, including a single large event', async t => {
   const f = await fixture(t)
-  const limit = 256 * 1024
-  const prefix = ':'.padEnd(limit - Buffer.byteLength(reply) - 2, ' ') + '\n\n'
-  f.respond = res => res.writeHead(200, sse).end(prefix + reply)
-  const exact = await streamRequest(f).response
-  const raw = await collect(exact)
-  assert.ok(exact.complete && raw.endsWith(done))
-  const second = raw.indexOf('data:', raw.indexOf('\n\n') + 2)
-  const terminal = raw.indexOf('data:', raw.indexOf('\n\n', second) + 2)
-  const overhead = Buffer.byteLength(raw.slice(0, second).replace('你', '') + raw.slice(terminal))
-  const content = '你' + 'a'.repeat(limit - overhead - 3)
-  f.respond = res => res.writeHead(200, sse).end(delta(content) + stop + done)
-  const full = await streamRequest(f).response
-  assert.equal(Buffer.byteLength(await collect(full)), limit)
-  assert.ok(full.complete)
-  assert.equal(auditRow(f, full).result, 'ok')
-  for (const over of [':'.padEnd(limit, ' ') + '\n', delta(content + 'x') + stop + done]) {
-    f.respond = res => res.writeHead(200, sse).end(over)
-    const result = await f.call(chat, f.alpha.key, { body: streaming })
-    assert.equal(result.status, 429)
-    assert.equal(result.data.error.code, 'output_limit')
-  }
-  for (const over of [':' + prefix + reply, delta('x') + delta(content) + stop + done]) {
-    f.respond = res => res.writeHead(200, sse).end(over)
-    const { response } = streamRequest(f)
-    const res = await response
-    if (res.statusCode === 200) {
-      await collect(res)
-      assert.ok(!res.complete)
-      assert.equal(auditRow(f, res).result, 'output_limit')
-    } else {
-      res.resume()
-      assert.equal(res.statusCode, 429)
-    }
-  }
-  // The longer reason costs two extra bytes. It may only be known after
-  // earlier content has already reached the client.
-  const available = limit - overhead - 2
-  const chinese = '文'.repeat(Math.floor(available / 3)) + 'a'.repeat(available % 3)
-  // A reason on the first text frame is already known before sending headers.
-  f.respond = res => res.writeHead(200, sse).end(delta(chinese + 'x', 'length') + done)
-  const overflow = await f.call(chat, f.alpha.key, { body: streaming })
-  assert.equal(overflow.status, 429)
-  assert.equal(overflow.data.error.code, 'output_limit')
-  for (const extra of ['', 'x', 'xx']) {
-    let upstream
-    f.respond = res => {
-      upstream = res
-      res.writeHead(200, sse).write(delta(chinese + extra))
-    }
-    const res = await streamRequest(f).response
-    const output = collect(res)
-    upstream.end(length + done)
-    const text = await output
-    assert.equal(res.complete, !extra)
-    assert.equal(auditRow(f, res).result, extra ? 'output_limit' : 'truncated')
-    if (!extra) {
-      assert.equal(Buffer.byteLength(text), limit)
-      assert.ok(text.includes(chinese) && text.includes('"finish_reason":"length"') && text.endsWith(done))
-    }
-  }
-  const hidden = frame({ model, choices: [{ index: 0, delta: { reasoning: internal } }] }) + stop + done
-  for (const extra of [0, 1]) {
-    const wire = hidden.replace(internal, 'x'.repeat(limit - hidden.length + internal.length + extra))
+  const boundary = 256 * 1024
+  const hidden = frame({ model, choices: [{ index: 0, delta: { reasoning: internal } }] })
+  for (const size of [boundary - 1, boundary, boundary + 1]) {
+    const wire = hidden.replace(internal, 'x'.repeat(size - Buffer.byteLength(hidden + reply) + internal.length)) + reply
+    assert.equal(Buffer.byteLength(wire), size)
     f.respond = res => res.writeHead(200, sse).end(wire)
-    const result = await f.call(chat, f.alpha.key, { body: streaming })
-    assert.equal(result.status, extra ? 429 : 502)
-    assert.equal(result.data.error.code, extra ? 'output_limit' : 'incomplete_response')
+    const res = await streamRequest(f).response
+    const text = await collect(res)
+    const row = auditRow(f, res)
+    assert.ok(res.complete)
+    assert.equal(text, expectedFrame(row, '你') + expectedFrame(row, '好') + expectedFrame(row, undefined, 'stop') + done)
   }
-  const parts = Array.from({ length: 1000 }, (_, i) => '第' + i + '段\n')
-  f.respond = res => {
+
+  const sample = f.db.audit().at(-1)
+  for (const reason of ['stop', 'length']) {
+    const overhead = Buffer.byteLength(expectedFrame(sample, '') + expectedFrame(sample, undefined, reason) + done)
+    for (const size of [boundary - 1, boundary, boundary + 1, boundary * 2]) {
+      const bytes = size - overhead
+      const content = '文'.repeat(Math.floor(bytes / 3)) + 'a'.repeat(bytes % 3)
+      f.respond = res => res.writeHead(200, sse).end(delta(content, reason) + done)
+      const res = await streamRequest(f).response
+      const text = await collect(res)
+      const row = auditRow(f, res)
+      assert.ok(res.complete)
+      assert.equal(Buffer.byteLength(text), size)
+      assert.ok(text === expectedFrame(row, content) + expectedFrame(row, undefined, reason) + done)
+      assert.equal(row.result, reason === 'stop' ? 'ok' : 'truncated')
+    }
+  }
+
+  f.respond = res => res.writeHead(200, sse).end(hidden.replace(internal, 'x'.repeat(boundary + 1)) + stop + done)
+  const empty = await f.call(chat, f.alpha.key, { body: streaming })
+  assert.equal(empty.status, 502)
+  assert.equal(empty.data.error.code, 'incomplete_response')
+
+  const count = 3000
+  const part = i => '第' + i + '段\n'
+  let sent = 0
+  f.respond = async res => {
     res.writeHead(200, sse)
-    for (const part of parts) res.write(delta(part))
-    res.end(stop + usageOnly({ completion_tokens: 129 }) + done)
+    for (let i = 0; i < count; i++) {
+      const wire = delta(part(i))
+      sent += Buffer.byteLength(wire)
+      if (!res.write(wire)) await once(res, 'drain')
+    }
+    const ending = delta('末段', 'stop') + usageOnly({ completion_tokens: 129 }) + done
+    sent += Buffer.byteLength(ending)
+    res.end(ending)
   }
   const long = await streamRequest(f, { ...minimal, stream: true }).response
-  const text = await collect(long)
-  assert.ok(long.complete && text.endsWith(done))
-  const frames = text.slice(0, -done.length).trimEnd().split('\n\n').map(line => JSON.parse(line.slice(6)))
-  assert.equal(frames.pop().choices[0].finish_reason, 'stop')
-  assert.deepEqual(frames.map(item => item.choices[0].delta.content), parts)
+  checkStream(long)
+  let received = 0
+  let index = 0
+  let pending = ''
+  for await (const chunk of long) {
+    received += Buffer.byteLength(chunk)
+    const frames = (pending + chunk).split('\n\n')
+    pending = frames.pop()
+    for (const line of frames) {
+      if (index < count) assert.equal(JSON.parse(line.slice(6)).choices[0].delta.content, part(index))
+      else if (index === count) assert.equal(JSON.parse(line.slice(6)).choices[0].delta.content, '末段')
+      else if (index === count + 1) assert.equal(JSON.parse(line.slice(6)).choices[0].finish_reason, 'stop')
+      else assert.equal(line, 'data: [DONE]')
+      index++
+    }
+  }
+  assert.ok(long.complete && sent > boundary && received > boundary)
+  assert.equal(index, count + 3)
+  assert.equal(pending, '')
   assert.equal(auditRow(f, long).completion_tokens, 129)
-  t.diagnostic('Visible frames: ' + parts.length + ', SSE bytes: ' + Buffer.byteLength(text) +
-    ', synthetic completion_tokens: 129')
+  t.diagnostic('Visible frames: ' + (count + 1) + ', upstream bytes: ' + sent +
+    ', SSE bytes: ' + received + ', synthetic completion_tokens: 129')
 })
 
 async function stalledUploads(t, f, expectedMs) {
@@ -1017,46 +1007,58 @@ async function stalledUploads(t, f, expectedMs) {
   assert.equal(f.seen.length, 0)
 }
 
-test('SAG-AC04: one deadline includes upload, waiting for headers and progress after the first delta', async t => {
-  // Override the fixture's 2 s limit with the gateway's production default.
+test('SOT: bound uploads and JSON, allow SSE to keep waiting and delivering past the old deadline', async t => {
   const defaults = await fixture(t, { timeoutMs: undefined })
   await stalledUploads(t, defaults, 10_000)
   assert.equal((await defaults.call(health, defaults.alpha.key)).status, 200)
   const f = await fixture(t, { timeoutMs: 300 })
   await stalledUploads(t, f, 300)
-  f.respond = () => {}
-  assert.equal((await f.call(chat, f.alpha.key, { body: streaming })).status, 504)
-  let closed
-  f.respond = res => {
-    closed = once(res, 'close', { signal: AbortSignal.timeout(1500) })
-    res.writeHead(200, sse).write(delta('你'))
-    const heartbeat = setInterval(() => res.write(':\n\n'), 50)
-    res.on('close', () => clearInterval(heartbeat))
+  const json = JSON.stringify(completion())
+  for (const size of [256 * 1024, 256 * 1024 + 1]) {
+    f.respond = res => res.end(json.padEnd(size))
+    const result = await f.call(chat, f.alpha.key)
+    assert.equal(result.status, size === 256 * 1024 ? 200 : 502)
   }
-  const res = await streamRequest(f).response
-  const raw = await collect(res)
-  assert.ok(raw.includes('你') && !res.complete)
-  await closed
+
+  const arrived = Promise.withResolvers()
+  f.respond = res => arrived.resolve(res)
+  const { response } = streamRequest(f)
+  const upstream = await Promise.race([arrived.promise, response])
+  await delay(350)
+  upstream.writeHead(200, sse).write(frame({ model, choices: [{ index: 0, delta: { reasoning: internal } }] }))
+  await delay(350)
+  upstream.write(delta('你'))
+  const res = await response
+  const output = collect(res)
+  for (const content of ['好', '，', '世', '界']) {
+    await delay(90)
+    upstream.write(delta(content))
+  }
+  upstream.write(delta('！', 'length') + done)
+  await delay(350)
+  assert.equal(f.db.audit().at(-1).result, 'pending')
+  assert.ok(!res.complete)
+  upstream.end()
+  const text = await output
   const row = auditRow(f, res)
-  assert.equal(row.result, 'upstream_timeout')
-  assert.ok(row.elapsed_ms >= 290 && row.elapsed_ms < 1500)
-  assert.equal(row.completion_tokens, null)
-  for (const visible of [false, true]) {
-    const chunk = visible ? delta('增量') : frame({ model, choices: [{ index: 0, delta: { reasoning: internal } }] })
-    f.respond = res => {
-      res.writeHead(200, sse).write(chunk)
-      const timer = setInterval(() => res.write(chunk), 40)
-      res.on('close', () => clearInterval(timer))
+  assert.ok(res.complete && row.elapsed_ms > 1300)
+  assert.equal(row.result, 'truncated')
+  assert.equal(text, [...'你好，世界！'].map(c => expectedFrame(row, c)).join('') +
+    expectedFrame(row, undefined, 'length') + done)
+
+  const record = f.db.record
+  for (const slow of ['pending', 'ok', 'truncated']) {
+    f.db.record = event => {
+      if (event.result === slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 325)
+      record(event)
     }
-    if (visible) {
-      const partial = await streamRequest(f).response
-      const text = await collect(partial)
-      assert.ok(!partial.complete && text.split('增量').length > 2)
-    } else {
-      assert.equal((await f.call(chat, f.alpha.key, { body: streaming })).status, 504)
-    }
-    assert.equal(f.db.audit().at(-1).result, 'upstream_timeout')
+    const ending = slow === 'truncated' ? length : stop
+    f.respond = res => res.writeHead(200, sse).end(delta('你') + ending + done)
+    const res = await streamRequest(f).response
+    assert.ok((await collect(res)).endsWith(done) && res.complete)
+    assert.equal(auditRow(f, res).result, slow === 'truncated' ? 'truncated' : 'ok')
   }
+  f.db.record = record
   f.respond = upstreamResponse
   assert.equal((await f.call(health, f.beta.key)).status, 200)
 })
@@ -1116,36 +1118,76 @@ test('SAG-AC04: cancellation before upstream headers and after a delta closes up
   assert.equal(auditRow(f, res).result, 'client_disconnected')
 })
 
-test('SAG-AC04: downstream backpressure gates later frames and is bounded by the same timeout', async t => {
-  const f = await fixture(t, { timeoutMs: 500 })
+test('SOT: drain waits resume, release listeners and stop on reset, cancellation or shutdown', async t => {
+  const f = await fixture(t, { timeoutMs: 250 })
   const write = ServerResponse.prototype.write
-  let blocked
-  let writes = 0
+  let blocked, writes, repeat
+  const listeners = []
   t.mock.method(ServerResponse.prototype, 'write', function (...args) {
     const writable = write.apply(this, args)
-    if (this.socket?.encrypted && ++writes === 1) {
-      blocked = this
-      return false
-    }
-    return writable
+    if (!this.socket?.encrypted) return writable
+    writes++
+    if (!repeat && writes > 1) return writable
+    blocked = this
+    if (repeat) setImmediate(() => {
+      listeners.push([this.listenerCount('drain'), this.listenerCount('error')])
+      this.emit('drain')
+    })
+    return false
   })
-  for (const resume of [true, false]) {
+
+  repeat = true
+  writes = 0
+  f.respond = res => res.writeHead(200, sse).end(delta('a').repeat(32) + stop + done)
+  const long = await streamRequest(f).response
+  assert.ok((await collect(long)).endsWith(done))
+  assert.equal(writes, 32)
+  assert.equal(listeners.length, 32)
+  assert.ok(listeners.every(([drain, error]) => drain === 1 && error === listeners[0][1]))
+  assert.equal(blocked.listenerCount('drain'), 0)
+
+  repeat = false
+  for (const action of ['resume', 'reset', 'cancel', 'shutdown']) {
     writes = 0
-    f.respond = res => res.writeHead(200, sse).end(reply)
+    let upstream
+    f.respond = res => {
+      upstream = res
+      res.writeHead(200, sse).write(delta('你') + delta('好'))
+    }
     const res = await streamRequest(f).response
-    const output = collect(res)
+    const closed = once(upstream, 'close', { signal: AbortSignal.timeout(2000) })
+    const output = action === 'cancel' ? once(blocked, 'close') : collect(res)
     assert.equal((await f.deny(429, health, f.beta.key)).result, 'busy')
     assert.equal(writes, 1)
+    assert.equal(blocked.listenerCount('drain'), 1)
     assert.equal(f.db.audit().find(row => row.request_id === res.headers['x-request-id']).result, 'pending')
-    if (resume) blocked.emit('drain')
+    if (action === 'resume') {
+      await delay(300)
+      assert.equal(writes, 1)
+      blocked.emit('drain')
+      upstream.end(stop + done)
+    } else if (action === 'reset') upstream.destroy()
+    else if (action === 'cancel') res.destroy()
+    else {
+      await f.gateway.close()
+      f.gateway = undefined
+    }
     const raw = await output
-    assert.equal(raw.includes('好'), resume)
-    assert.equal(raw.endsWith(done), resume)
-    assert.equal(res.complete, resume)
-    assert.equal(auditRow(f, res).result, resume ? 'ok' : 'upstream_timeout')
+    await closed
+    if (action !== 'cancel') {
+      assert.equal(raw.includes('好'), action === 'resume')
+      assert.equal(raw.endsWith(done), action === 'resume')
+    }
+    assert.equal(res.complete, action === 'resume')
+    assert.equal(blocked.listenerCount('drain'), 0)
+    if (f.gateway) {
+      f.respond = upstreamResponse
+      assert.equal((await f.call(health, f.beta.key)).status, 200)
+    }
+    const expected = { resume: 'ok', reset: 'upstream_unreachable', cancel: 'client_disconnected',
+      shutdown: 'gateway_closing' }
+    assert.equal(auditRow(f, res).result, expected[action])
   }
-  f.respond = upstreamResponse
-  assert.equal((await f.call(health, f.beta.key)).status, 200)
 })
 
 test('SAG-AC04: failed pending or final audit never authorizes forwarding or the success pair', async t => {
@@ -1178,29 +1220,64 @@ test('SAG-AC04: failed pending or final audit never authorizes forwarding or the
   assert.equal((await f.call(health, f.beta.key)).status, 200)
 })
 
-test('SAG-AC04: synchronous audit cost cannot bypass the deadline or misreport forwarding', async t => {
-  const f = await fixture(t, { timeoutMs: 250 })
-  const record = f.db.record
-  for (const slow of ['pending', 'ok', 'truncated']) {
-    f.db.record = event => {
-      record(event)
-      if (event.result === slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 275)
+test('SOT: shutdown interrupts SSE waiting for headers, visible text, EOF or the final write', async t => {
+  const end = ServerResponse.prototype.end
+  const terminal = Promise.withResolvers()
+  t.mock.method(ServerResponse.prototype, 'end', function (data, ...args) {
+    if (this.socket?.encrypted && data?.includes('[DONE]')) {
+      terminal.resolve()
+      return this
     }
-    if (slow === 'pending') {
-      const row = await f.deny(504, chat, f.alpha.key, { body: streaming })
-      assert.equal(row.result, 'upstream_timeout')
-    } else {
-      let upstream
-      f.respond = res => {
-        upstream = res
-        res.writeHead(200, sse).write(delta('你'))
-      }
-      const res = await streamRequest(f).response
-      const output = collect(res)
-      upstream.end((slow === 'truncated' ? length : stop) + done)
+    return end.call(this, data, ...args)
+  })
+  for (const phase of ['headers', 'hidden', 'eof', 'terminal']) {
+    const f = await fixture(t)
+    const arrived = Promise.withResolvers()
+    f.respond = res => {
+      const closed = once(res, 'close', { signal: AbortSignal.timeout(2000) })
+      arrived.resolve({ closed })
+      if (phase === 'hidden') res.writeHead(200, sse).write(delta(null))
+      if (phase === 'eof') res.writeHead(200, sse).write(reply)
+      if (phase === 'terminal') res.writeHead(200, sse).end(reply)
+    }
+    const visible = phase === 'eof' || phase === 'terminal'
+    const result = visible ? streamRequest(f).response : f.call(chat, f.alpha.key, { body: streaming })
+    const { closed } = await Promise.race([arrived.promise, result])
+    const res = visible && await result
+    const output = visible && collect(res)
+    if (phase === 'terminal') await Promise.race([terminal.promise, output])
+    await f.gateway.close()
+    f.gateway = undefined
+    await closed
+    if (visible) {
       assert.ok((await output).includes('你') && !res.complete)
-      assert.equal(auditRow(f, res).result, 'upstream_timeout')
+    } else {
+      const failure = await result
+      assert.equal(failure.status, 503)
+      assert.equal(failure.data.error.code, 'gateway_closing')
     }
-    assert.ok(f.db.audit().at(-1).elapsed_ms >= 250)
+    const rows = f.db.audit()
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].status, visible ? 200 : 503)
+    assert.equal(rows[0].result, 'gateway_closing')
   }
+
+  // A request still uploading when close starts must not create a new long stream.
+  const f = await fixture(t)
+  const checked = Promise.withResolvers()
+  const authenticate = f.db.authenticate
+  f.db.authenticate = key => {
+    checked.resolve()
+    return authenticate(key)
+  }
+  const { req, result } = client(f.gateway.port, chat, f.alpha.key)
+  req.write(JSON.stringify(streaming).slice(0, -1))
+  await Promise.race([checked.promise, result])
+  const closing = f.gateway.close()
+  req.end('}')
+  assert.equal((await result).status, 503)
+  await closing
+  f.gateway = undefined
+  assert.equal(f.seen.length, 0)
+  assert.equal(f.db.audit().at(-1).result, 'gateway_closing')
 })

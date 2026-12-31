@@ -7,7 +7,7 @@ import { authorize, chatRequest, parseJSON, publicResponse, RequestError, requir
   streamFrame, streamText } from './contract.mjs'
 
 const loopback = '127.0.0.1'
-const responseLimit = 256 * 1024
+const jsonResponseLimit = 256 * 1024
 const requestTimeout = 10_000
 
 // The stream flag is unknown until the whole POST arrives. Bound this wait for
@@ -50,24 +50,18 @@ function responseHeaders(event, type) {
     'X-Request-Id': event.requestId, Connection: 'close' }
 }
 
-// Charge upload, pending audit, forwarding and downstream pressure to one
-// deadline. Check synchronously too, since registry writes block the event loop.
-function streaming(res, event, deadline) {
+// A stream stays open until the upstream finishes, a peer disconnects or
+// the gateway shuts down. The same signal interrupts requests and drain waits.
+function streaming(res, event) {
   const controller = new AbortController()
   const { signal } = controller
-  const timeout = () => {
-    controller.abort(new RequestError(504, 'upstream_timeout'))
-    if (res.writableEnded && !res.writableFinished) res.destroy()
-  }
   const disconnected = () => {
     if (!res.writableFinished) controller.abort(new RequestError(null, 'client_disconnected'))
   }
-  const timer = setTimeout(timeout, Math.max(1, Math.ceil(deadline - performance.now())))
   res.once('close', disconnected)
   res.once('error', disconnected)
   function check() {
     if (res.destroyed || res.socket?.destroyed) disconnected()
-    if (performance.now() >= deadline) timeout()
     signal.throwIfAborted()
   }
 
@@ -75,28 +69,27 @@ function streaming(res, event, deadline) {
     signal, check,
     async relay(incoming, requestedTokens) {
       // An upstream reset must also break a wait for a slow client's drain.
-      incoming.once('aborted', () => controller.abort(new RequestError(502, 'upstream_unreachable')))
-      // Keep the exact stop boundary until the actual ending is known.
-      let terminal, reserved
-      let remaining = responseLimit
-      function reserveTerminal(reason) {
-        terminal = streamFrame(event, undefined, reason) + 'data: [DONE]\n\n'
-        reserved = Buffer.byteLength(terminal)
-        requireThat(remaining >= reserved, 429, 'output_limit')
+      const aborted = () => controller.abort(new RequestError(502, 'upstream_unreachable'))
+      incoming.once('aborted', aborted)
+      try {
+        for await (const content of streamText(incoming, event, requestedTokens)) {
+          check()
+          const frame = streamFrame(event, content)
+          if (!res.headersSent) res.writeHead(200, responseHeaders(event, 'text/event-stream'))
+          if (!res.write(frame)) await once(res, 'drain', { signal })
+        }
+      } finally {
+        incoming.off('aborted', aborted)
       }
-      reserveTerminal('stop')
-      for await (const content of streamText(incoming, event, requestedTokens, responseLimit, reserveTerminal)) {
-        check()
-        const frame = streamFrame(event, content)
-        remaining -= Buffer.byteLength(frame)
-        requireThat(remaining >= reserved, 429, 'output_limit')
-        if (!res.headersSent) res.writeHead(200, responseHeaders(event, 'text/event-stream'))
-        if (!res.write(frame)) await once(res, 'drain', { signal })
-      }
-      return terminal
+      const reason = event.result === 'truncated' ? 'length' : 'stop'
+      return streamFrame(event, undefined, reason) + 'data: [DONE]\n\n'
+    },
+    shutdown() {
+      if (res.writableFinished) return
+      controller.abort(new RequestError(503, 'gateway_closing'))
+      if (res.headersSent) res.destroy()
     },
     dispose() {
-      clearTimeout(timer)
       res.off('close', disconnected)
       res.off('error', disconnected)
     }
@@ -124,7 +117,7 @@ async function forward(req, body, event, upstreamPort, timeoutMs, stream) {
     requireThat(incoming.statusCode !== 503, 503, 'upstream_unavailable')
     requireThat(incoming.statusCode === 200, 502, 'upstream_error')
     if (stream) return await stream.relay(incoming, body.max_tokens)
-    return await receive(incoming, responseLimit, true)
+    return await receive(incoming, jsonResponseLimit, true)
   } catch (error) {
     if (error instanceof RequestError) throw error
     if (signal.aborted) throw stream ? signal.reason : new RequestError(504, 'upstream_timeout')
@@ -166,6 +159,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
     throw new Error('Invalid gateway configuration')
   }
   let busy = false
+  let activeStream
   const uploads = new WeakMap()
 
   async function prepare(req, event, deadline) {
@@ -193,7 +187,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
 
   async function handle(req, res) {
     const start = performance.now()
-    const deadline = start + timeoutMs
+    const uploadDeadline = start + Math.min(timeoutMs, requestTimeout)
     const event = { requestId: randomUUID(), startedAt: Date.now(), callerId: null,
       route: null, model: null, forwarded: false, status: 200, result: 'ok' }
     let stream
@@ -209,12 +203,17 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
       res.end(JSON.stringify(data))
     }
     try {
-      const { body, models } = await prepare(req, event, Math.min(deadline, start + requestTimeout))
-      if (body?.stream) stream = streaming(res, event, deadline)
+      const { body, models } = await prepare(req, event, uploadDeadline)
+      if (body?.stream) {
+        // An upload admitted before close() can finish after shutdown starts.
+        requireThat(!closing, 503, 'gateway_closing')
+        stream = streaming(res, event)
+      }
       stream?.check()
       requireThat(!busy, 429, 'busy')
       acquired = true
       busy = true
+      activeStream = stream
       registry.record({ ...event, forwarded: true, status: null, result: 'pending' })
       stream?.check()
       event.forwarded = true
@@ -252,12 +251,15 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
         await closed
         stream.dispose()
       }
-      if (acquired) busy = false
+      if (acquired) {
+        activeStream = undefined
+        busy = false
+      }
     }
   }
 
-  // A caller can disconnect before the bounded upstream exchange finishes.
-  // Drain those final audit writes as well as the HTTP sockets on shutdown.
+  // Stop the in-flight SSE on shutdown, but drain bounded JSON exchanges
+  // and all final audit writes, including those for disconnected clients.
   const active = new Set()
   let closing = false
   function track(req, res) {
@@ -297,6 +299,7 @@ export async function startGateway({ registry, key, cert, upstreamPort, model, h
     port: server.address().port,
     async close() {
       closing = true
+      activeStream?.shutdown()
       await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve()))
       await Promise.allSettled(active)
     }
