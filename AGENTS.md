@@ -1,25 +1,39 @@
 # DCP 工程执行入口
 
-先读[工程宪法草案](docs/CONSTITUTION.md)和[项目定义](docs/PROJECT.md)，按[固定 SPE 导航](#固定-spe-导航)从原请求和已有证据判断范围。涉及共享推理时，先核对[交付结果与限制](docs/PROJECT.md#2-本阶段纳入的需求)，再查 SCS 的[需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)。
+先读[工程宪法草案](docs/CONSTITUTION.md)和[项目定义](docs/PROJECT.md)。从 [README 工程入口](README.md#工程入口)查文档和工具，从[当前建设](docs/PROJECT.md#2-本阶段纳入的需求)进入原任务，核对需求、方案、验收和实际状态。按 [Local EAC 接续](#local-eac-接续)定位证据，按[固定 SPE 导航](#固定-spe-导航)选择规则、Skill 和检查器，结合原请求和已有证据判断范围。
 
 由 Main 按 Work ID 派工，Dot 协调和回读。实施只在指定的隔离工作树内进行。启动和接续时分别查明工作树根、公共 Git 目录、分支、完整 HEAD、全部差异及操作授权。裸仓父目录只用于定位。
 
+**临时指令**　一次性安排留在原任务。原入口不足且确需首读提醒时，只在适用层级写明对象、范围、依据和期限或退出条件。接续时复核原依据，变更时同步原任务。到期、撤回、取消或越界即停相关动作。依据缺失或冲突时暂停相关动作，保留指引并标明待核。收尾时确认条件已结束、原依据和证据可取回且无在途依赖，才移除失效指令或改为历史指针。否则保留有效限制，标明已停动作。关单本身不足以撤销限制。
+
 ## 固定 SPE 导航
 
-从本机受控交接记录取得各固定检出。逐一核对来源、完整提交、索引、工作树、未跟踪及忽略项，版本或来源不符时暂停依赖动作。只读框架，实例和运行产物留在目标侧。
+本节是 DCP 唯一的能力采用清单。按下表区分定向采用条款和继续沿用的固定范围。按 Work ID 和合并版向 Main 取回对应候选的验证结果、独立审验与 Owner 接受记录。从本机受控交接取得各固定检出，逐一核对来源、完整提交、索引、工作树、未跟踪及忽略项，版本或来源不符时暂停依赖动作。只读框架，实例和运行产物留在目标侧。
 
-**项目边界与需求接收（PBG）**　仅下列条目采用 [MJ-AgentLab/spe-framework 源码](https://github.com/MJ-AgentLab/spe-framework/tree/94285c3151506db0b81b4d7cf16eb0b5e9f41f11) `94285c3151506db0b81b4d7cf16eb0b5e9f41f11`。路径相对该提交的检出根。
+**定向采用范围**　[DPA #15](https://github.com/ranzuozhou/dgx-compute-platform/issues/15) 仅采用 [MJ-AgentLab/spe-framework v0.4.0](https://github.com/MJ-AgentLab/spe-framework/tree/6ceba3ec9ffdd81cbd6f0dee8901ee53d2bf59ae) `6ceba3ec9ffdd81cbd6f0dee8901ee53d2bf59ae` 的以下条款。表中“文档标准”指该版 `standards/documentation/README.md`。
+
+| 能力 | 沿用依据与限制 | 定向条款与范围 |
+|---|---|---|
+| 项目采用（PAG） | DCP 自有固定导航，按 DGB、PBA、ERA 分项取证 | 首次接入。`EXECUTION_HANDBOOK.md` §2、文档标准 §4 的能力采用清单和 `supporting-library/skills/project-adoption/SKILL.md`。在本节逐项对照现行值、目标和证据。 |
+| Agent 指令（AGD） | DGB 通用版文档规则及本项目手写限制 | 增量接入。按文档标准 §1 补齐五类入口和临时指令退出规则，保留局部限制和直接链接。 |
+| 项目定义分层（PDS） | PBA 的双域与非目标、DGB 的阶段记录，交付状态见[建设历史](docs/PROJECT.md#建设历史) | 首次接入。按文档标准 §5 区分长期定义、当前建设和历史，保留原 Intake 和验收边界。 |
+
+三项以 [PR #16](https://github.com/ranzuozhou/dgx-compute-platform/pull/16) 的[主线交付版](https://github.com/ranzuozhou/dgx-compute-platform/commit/9e809ead317a8446e9912f5ca6a26a5a968518b1)和[主线检查](https://github.com/ranzuozhou/dgx-compute-platform/actions/runs/52893431757)为验证依据。按 DPA #15 取回同版独审、独验与逐项接受记录。仅在 Owner 明确接受、登记合入且从主线 AGENTS 和 PROJECT 独立复读通过后，相应条款才生效。未验、失败或临时试用不替换旧值，受损项标明不可用，按授权恢复。PPG、EAF、BLD、ARG 暂缓，本次不涉及 Release 或重新初始化。原保护和在途任务约定不变。
+
+**DCP 自有机制（等效复用）**　沿用 [Windows 单一验收入口](README.md#从工作树复验)和 PROJECT 双摘要校验。[脚本](scripts/verify.mjs)与 [CI](.github/workflows/dgb.yml) 仅同步同一份文件的 SHA-256，不改变检查逻辑。历史依据见 [DGB · PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 和 [SAG · PR #14](https://github.com/ranzuozhou/dgx-compute-platform/pull/14)，本次双摘要和离线结果见上方主线检查。
+
+**项目边界与需求接收（PBG）**　仅下列条目采用 [MJ-AgentLab/spe-framework 源码](https://github.com/MJ-AgentLab/spe-framework/tree/94285c3151506db0b81b4d7cf16eb0b5e9f41f11) `94285c3151506db0b81b4d7cf16eb0b5e9f41f11`。路径相对该提交的检出根。审验与接受按 [PBA #8](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 合并版 `248c4ac6` 取回。
 
 | 入口 | 适用条目 |
 |---|---|
 | 存量 PROJECT | `EXECUTION_HANDBOOK.md` §2 存量接续、`standards/documentation/README.md` §5 和 `supporting-library/templates/PROJECT.md` 中的责任域、能力域及非目标。按 `supporting-library/skills/bootstrap-project/SKILL.md` 的旧稿规则手工补缺，保留工程选择和历史，不用 `--resume` 重算。 |
 | Intake | `EXECUTION_HANDBOOK.md` §3 的 Intake 步骤、`supporting-library/skills/intake-requirement/SKILL.md`、`standards/requirements/README.md` §2–3，按需使用 `supporting-library/templates/INTAKE.md`。 |
 
-下表的 `execute-task`、执行标准、文档维护等入口即使通过相对链接指向旧版 Intake 或 PROJECT 规则，也按上表从 PBG 检出读取对应条目。完成范围判断后回到通用版执行。Local EAC 按[专用入口](#local-eac-接续)取用。其余依赖均按通用版读取，包括 INTENT、DESIGN、PLAN 和授权规则。
+下表的 `execute-task`、执行标准、文档维护等入口即使通过相对链接指向旧版 Intake 或 PROJECT 规则，也按上表从 PBG 检出读取对应条目。完成范围判断后回到通用版执行。Local EAC 按[专用入口](#local-eac-接续)取用。已生效的 PAG、AGD、PDS 仅在上表所列范围内优先，其余依赖均按通用版读取，包括 INTENT、DESIGN、PLAN 和授权规则。
 
 接收请求时对照[责任域](docs/PROJECT.md#责任域治理者视角)与[能力域](docs/PROJECT.md#能力域消费者视角)。已有能力写明复用依据和差异。扩展能力列出现状、理由、依赖与验收变化，项目边界改变时交 Owner 审定。交叉、重复或越界时指出责任方与可复用结果。结论记回原任务，区分已验与计划，只暂停依赖未决取舍或授权的动作。职责归属不授予操作权限。
 
-**通用版**　下表路径相对 `$speRoot`，固定 [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。
+**通用版**　下表路径相对 `$speRoot`，固定 [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。审验与接受按 [DGB #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 合并版 `63b79be8` 取回。
 
 | 工作 | 规则、Skill 和工具 |
 |---|---|
@@ -40,13 +54,15 @@ if ($LASTEXITCODE -ne 0) { throw '检查目标文档引用' }
 
 ## Local EAC 接续
 
-仅 EAC 定向采用 MJ-AgentLab/spe-framework 固定提交 `621af3c851c31c110b03febd5b278cce52591348` 的 `standards/documentation/engineering-assets.md` 和 `supporting-library/automation/eac.mjs`。从受控交接取得该检出，核对来源、完整提交和清洁状态。历史批次沿用原固定版本。
+仅 EAC 定向采用 [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/621af3c851c31c110b03febd5b278cce52591348) 固定提交 `621af3c851c31c110b03febd5b278cce52591348` 的 `standards/documentation/engineering-assets.md` 和 `supporting-library/automation/eac.mjs`。审验与接受按 [ERA #6](https://github.com/ranzuozhou/dgx-compute-platform/pull/6) 合并版 `fcca85fe` 取回。从受控交接取得该检出，核对来源、完整提交和清洁状态。历史批次沿用原固定版本。
 
-从 [PROJECT 的工程资产中心](docs/PROJECT.md#工程资产中心eac) 核对绑定别名，向 Main 取回该别名的执行索引。以 `DCP-LOCAL` 和索引中的 `decisionRef` 定位根外唯一受控记录，按独立交接摘要核对当前有效版本。DGB 和 [SCS 的既往授权](docs/PROJECT.md#授权依据)仅覆盖各自原范围，不能据此推定根级接受。
+从 [PROJECT 的工程资产中心](docs/PROJECT.md#工程资产中心eac) 核对绑定别名，向 Main 取回该别名的执行索引。按用途和批次定位工作输出、证据、制品或按需备份，实际访问另核权限。以 `DCP-LOCAL` 和索引中的 `decisionRef` 定位根外唯一受控记录，按独立交接摘要核对当前有效版本。DGB 和 [SCS 的既往授权](docs/PROJECT.md#授权依据)仅覆盖各自原范围，不能据此推定根级接受。
 
 每次新写前分别核实实际根和父目录身份、边界、有效读写主体、父级删除与替换能力、责任和用途。仍在同一有效决定范围内时直接引用，跨工作、批次或会话不重问。风险消除走普通核定，条件变化只重核受影响部分。依据不明或决定失效先停写补证。另核平台限制、操作委托、材料与来源许可、配额和峰值。根本身越权、平台禁止或容量不足时不得写入。
 
 ## SCS 既有服务验证边界
+
+涉及共享推理时，先核对[交付结果与限制](docs/PROJECT.md#2-本阶段纳入的需求)，再查 SCS 的[需求基线](plans/SCS-shared-compute-services/INTENT.md)、[方案与验收条件](plans/SCS-shared-compute-services/DESIGN.md)和[实施计划](plans/SCS-shared-compute-services/PLAN.md)。
 
 [Issue #3 已收尾](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)，服务访问、转发与真实验证委托已失效。下列分工和限制仅供追溯。后续任务按自身 Work ID 和具名授权执行。
 

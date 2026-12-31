@@ -1,15 +1,12 @@
 # DGX Compute Platform（DCP）· 项目定义
 
-**定义基线 V0.1-RC1（2026-12-28）　｜　DGB 已交付　｜　SCS V0.3 已收尾**
-
-Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DGB-dgx-governance-bootstrap/PLAN.md#接受基线)。DGB 工程底座已交付，[PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`，[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。第 1 节的旧项目查证记录属于定义阶段。
+**定义基线 V0.1-RC1（2026-12-28）**　Owner 已接受 0.01 定义原件，见[接受基线与复核方法](../plans/DGB-dgx-governance-bootstrap/PLAN.md#接受基线)。第 1 节的旧项目查证记录属于定义阶段。
 
 | 项目属性 | 定义 |
 |---|---|
-| 项目与归属 | 新建个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
+| 项目与归属 | 个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
 | 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
-| 当前工作 | [SAG · 流式 API 支持](../plans/SAG-streaming-api-governance/PLAN.md) 已切换现役网关。非流式兼容回归通过，真实 SSE 仅通过传输验收。交付与收尾尚未完成。 |
-| 基线用途 | SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。Owner 于 2026-12-28 17:55:52（UTC+8）审定 V0.3 和修订后的 AC01–07，批准验证既有实例。 |
+| 建设范围 | [当前建设](#2-本阶段纳入的需求)与[建设历史](#建设历史)分列。工程规则的现行版本与目标见[能力采用清单](../AGENTS.md#固定-spe-导航)。 |
 | 初始定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
 
@@ -24,19 +21,10 @@ DCP 统一管理共享 DGX 算力、模型、运行时和服务版本。平台�
 | 能力与状态 | 消费者与使用场景 | 条件和限制 |
 |---|---|---|
 | 共享推理 · 已验证 | 获准的 Windows 操作者经受控回环转发，用两个独立逻辑客户端顺序访问同一 Nemotron 实例，检查健康、列出模型并完成非流式短对话。模型标识为 `nemotron-3-super`。 | 仅覆盖[收尾记录](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)所列版本、个人本地用途和[最小消费契约](../plans/SCS-shared-compute-services/DESIGN.md#最小消费契约)。转发失败即停，不回退直连。结果不保证当前可用性、并发容量或时延，未验流式输出和工具调用。 |
-| 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 访问同一模型。按 [LAG 消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)可选非流式 JSON 或 SSE 文本增量。LAG 已验证无效 Key 被拒且未转发。 | [SAG 现场验收](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)限非流式兼容与真实 SSE 传输，未核对流式答案全文相等性。未配置开机自启，已核可回退性，未演练现场恢复。 |
-| 应用接入 · 限定验证 | Local Agent（LA，Windows x86-64）在 MSR 切换后按原配置完成一次非流式短对话。SAG 网关切换前后分别用原配置验证一次非流式短对话。 | 未验收 AWI 接入、完整应用功能、性能或并发能力。SCS 的两个逻辑客户端属于历史验证。 |
+| 局域网 API · 限定验证 | 指定客户端通过可信 HTTPS 和独立 Key 访问同一模型。按[消费契约](../plans/LAG-lan-api-governance/PLAN.md#消费契约)可选非流式 JSON 或 SSE 文本增量。已验证无效 Key 被拒且未转发。 | [网关切换验收](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)限非流式兼容与真实 SSE 传输，未核对流式答案全文相等性。未配置开机自启，已核可回退性，未演练现场恢复。 |
+| 应用接入 · 限定验证 | Local Agent（LA，Windows x86-64）按原配置在[模型服务切换后](../plans/MSR-model-service-replacement/ACCEPTANCE.md)及[网关切换前后](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)各完成一次非流式短对话。 | 未验收 AWI 接入、完整应用功能、性能或并发能力。共享推理的两个逻辑客户端仅用于历史验证。 |
 
-新增消费者先核对使用条件和授权，再按约复用同一服务。模型扩展或微调按实际需求另行评估。
-
-### 历史工作与交付边界
-
-| Work ID | 交付责任 | 交付边界 |
-|---|---|---|
-| **DGB** | 建立可追溯、可独立复验的工程底座。以首个真实工程任务验证项目治理、文档、受控入口与证据保全。 | DGX 仅作被动登记。Windows 入口用合成数据离线验证。向 SCS 交接可取回的工程基线、技术来源和未测条件。 |
-| **SCS**（Shared Compute Services） | 由 DCP 接管现有 Nemotron 共享服务的运行管理，明确模型、运行时、版本与 HTTP 契约。 | 保持现有实例运行，不新增部署、不停机。原 Qwen 取件安排已撤销。真实验证另核授权。 |
-
-**LA 边界。** DGB、SCS 阶段的暂停决定和既往验证结果不授予 MSR 调用权限。DCP 不开发 LA，不修改其设计、代码或配置。MSR 本次调用按单独授权执行，后续访问另核权限。
+新增消费者先核对使用条件和授权，再按约复用同一服务。DCP 不开发 LA，不修改其设计、代码或配置。模型扩展或微调按实际需求另行评估。
 
 ### 旧项目与非目标
 
@@ -48,7 +36,15 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 ## 2. 本阶段纳入的需求
 
-**SAG · 流式 API 支持。** [V0.2 设计](../plans/SAG-streaming-api-governance/DESIGN.md)扩展既有局域网 API。现场已核实现役链路独立于 LMR 剩余资产，仅更新网关，保持模型、推理实例、TLS 与授权不变。Owner 接受 [AC05 的传输结果与限制](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)。该结果不授予应用调用权限。
+### 当前建设
+
+[DPA #15 · 算力平台工程能力采用](https://github.com/ranzuozhou/dgx-compute-platform/issues/15) 按 V0.1 范围修订工程治理入口。验收时从 AGENTS 和本文件打开同一份[固定 SPE 导航](../AGENTS.md#固定-spe-导航)，核对现行规则、拟用条款和验证依据，从能力域追溯交付限制。对同一候选独立审验，进度和接受决定由原任务记录。保留现有保护，不变更运行资产或服务，不授予访问、调用或运维权限。
+
+### 建设历史
+
+**[SAG #13 · 流式 API 支持](https://github.com/ranzuozhou/dgx-compute-platform/issues/13) 已交付并收尾。** [PR #14](https://github.com/ranzuozhou/dgx-compute-platform/pull/14) 已合入 `main`（`981adaef50c35a7c42beb0339603a77cd7944f67`）。AC06、AC07 已完成，交付经独立复验和 Owner 接受。[实施计划](../plans/SAG-streaming-api-governance/PLAN.md)和[验收清单](../plans/SAG-streaming-api-governance/ACCEPTANCE.md)中的进度仅反映合并前状态。
+
+[V0.2 设计](../plans/SAG-streaming-api-governance/DESIGN.md)扩展既有局域网 API。现场已核实现役链路独立于 LMR 剩余资产，仅更新网关，保持模型、推理实例、TLS 与授权不变。Owner 接受 [AC05 的传输结果与限制](../plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)。非流式兼容回归通过，真实 SSE 仅验收传输，未验证答案全文相等性。未验收 AWI 端到端接入，未据此判定 LMR 收尾。该结果不授予应用调用权限。
 
 **[MSR · 模型服务替代](https://github.com/ranzuozhou/dgx-compute-platform/issues/11)（切换期记录）。** Owner 于 2026-12-30 14:50:15（UTC+8）审定 V0.2 [方案](../plans/MSR-model-service-replacement/DESIGN.md)、[计划](../plans/MSR-model-service-replacement/PLAN.md)与[验收清单](../plans/MSR-model-service-replacement/ACCEPTANCE.md)。旧推理容器和旧专属网络后续已退役，以下恢复条件与进度仅反映切换当时的状态。
 
@@ -58,13 +54,26 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 [PBA · PR #8](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 已按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)补齐责任域和能力域。LAG 阶段复用当时的 SCS 共享实例，增加受限 HTTPS 访问、按请求授权和最小调用记录。见[验收条件与结果](../plans/LAG-lan-api-governance/PLAN.md)。应用接入另行授权。
 
+#### 历史工作与交付边界
+
+| Work ID | 交付责任 | 交付边界 |
+|---|---|---|
+| **DGB** | 建立可追溯、可独立复验的工程底座。以首个真实工程任务验证项目治理、文档、受控入口与证据保全。 | DGX 仅作被动登记。Windows 入口用合成数据离线验证。向 SCS 交接可取回的工程基线、技术来源和未测条件。 |
+| **SCS**（Shared Compute Services） | 由 DCP 接管现有 Nemotron 共享服务的运行管理，明确模型、运行时、版本与 HTTP 契约。 | 保持现有实例运行，不新增部署、不停机。原 Qwen 取件安排已撤销。真实验证另核授权。 |
+
+**LA 边界。** DGB、SCS 阶段的暂停决定和既往验证结果不授予 MSR 调用权限。MSR 当时的调用按单独授权执行，后续访问另核权限。
+
 **SCS 已交付节点（历史）**
+
+SCS 沿用 DGB（DGX Governance Bootstrap）交付的工程治理。Owner 已审定的 V0.2 方案、计划和 SCS-AC01–07 保留为历史基线。Owner 于 2026-12-28 17:55:52（UTC+8）审定 V0.3 和修订后的 AC01–07，批准验证既有实例。
 
 [PR #4](https://github.com/ranzuozhou/dgx-compute-platform/pull/4) 已合入 `main`（`3a6202c64121fb60dd9a3c84ff635b9cd5a6f025`），[Issue #3 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/3#issuecomment-8147428688)。AC01–06 已签收，AC07 已批准交接和复盘。AC05 保留限制，短请求窗口内未确证非零 GPU 采样，未验证独立配置副本，未演练重启或恢复。
 
 原[需求基线](../plans/SCS-shared-compute-services/INTENT.md)、[验收条件](../plans/SCS-shared-compute-services/DESIGN.md#验收清单)和[实施计划](../plans/SCS-shared-compute-services/PLAN.md)保留当时的阶段记录。Owner 选择复用现有服务，按逻辑文件树登记原目录和挂载，不迁移文件。AC01 回执已独立复核，Owner 确认个人本地消费范围，许可依据见[阶段二放行依据](../plans/SCS-shared-compute-services/PLAN.md#阶段二放行依据)。该范围不含模型分发或对外开放服务。
 
 **DGB 已交付节点（历史）**
+
+DGB 工程底座已交付，[PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 已合入 `main`，[Issue #1 已关闭并交接](https://github.com/ranzuozhou/dgx-compute-platform/issues/1#issuecomment-8143406126)。
 
 | 节点 | 必交结果与判断依据 |
 |---|---|
