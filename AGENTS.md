@@ -8,19 +8,19 @@
 
 ## 固定 SPE 导航
 
-本节是 DCP 唯一的能力采用清单。原固定范围无差异，继续沿用各组标明的版本。按 Work ID 和合并版向 Main 取回对应候选的验证结果、独立审验与 Owner 接受记录。从本机受控交接取得各固定检出，逐一核对来源、完整提交、索引、工作树、未跟踪及忽略项，版本或来源不符时暂停依赖动作。只读框架，实例和运行产物留在目标侧。
+本节是 DCP 唯一的能力采用清单。按下表区分定向采用条款和继续沿用的固定范围。按 Work ID 和合并版向 Main 取回对应候选的验证结果、独立审验与 Owner 接受记录。从本机受控交接取得各固定检出，逐一核对来源、完整提交、索引、工作树、未跟踪及忽略项，版本或来源不符时暂停依赖动作。只读框架，实例和运行产物留在目标侧。
 
-**待采用范围**　[DPA #15](https://github.com/ranzuozhou/dgx-compute-platform/issues/15) 仅拟采用 [MJ-AgentLab/spe-framework v0.4.0](https://github.com/MJ-AgentLab/spe-framework/tree/6ceba3ec9ffdd81cbd6f0dee8901ee53d2bf59ae) `6ceba3ec9ffdd81cbd6f0dee8901ee53d2bf59ae` 的以下条款。表中“文档标准”指该版 `standards/documentation/README.md`。
+**定向采用范围**　[DPA #15](https://github.com/ranzuozhou/dgx-compute-platform/issues/15) 仅采用 [MJ-AgentLab/spe-framework v0.4.0](https://github.com/MJ-AgentLab/spe-framework/tree/6ceba3ec9ffdd81cbd6f0dee8901ee53d2bf59ae) `6ceba3ec9ffdd81cbd6f0dee8901ee53d2bf59ae` 的以下条款。表中“文档标准”指该版 `standards/documentation/README.md`。
 
-| 能力 | 当前有效依据与限制 | 拟用条款与差异 |
+| 能力 | 沿用依据与限制 | 定向条款与范围 |
 |---|---|---|
-| 项目采用（PAG） | DCP 自有固定导航，按 DGB、PBA、ERA 分项取证 | 首次接入，待验。`EXECUTION_HANDBOOK.md` §2、文档标准 §4 的能力采用清单和 `supporting-library/skills/project-adoption/SKILL.md`。在本节逐项对照现行值、目标和证据。 |
-| Agent 指令（AGD） | DGB 通用版文档规则及本项目手写限制 | 增量接入，待验。按文档标准 §1 补齐五类入口和临时指令退出规则，保留局部限制和直接链接。 |
-| 项目定义分层（PDS） | PBA 的双域与非目标、DGB 的阶段记录，交付状态见[建设历史](docs/PROJECT.md#建设历史) | 首次接入，待验。按文档标准 §5 区分长期定义、当前建设和历史，保留原 Intake 和验收边界。 |
+| 项目采用（PAG） | DCP 自有固定导航，按 DGB、PBA、ERA 分项取证 | 首次接入。`EXECUTION_HANDBOOK.md` §2、文档标准 §4 的能力采用清单和 `supporting-library/skills/project-adoption/SKILL.md`。在本节逐项对照现行值、目标和证据。 |
+| Agent 指令（AGD） | DGB 通用版文档规则及本项目手写限制 | 增量接入。按文档标准 §1 补齐五类入口和临时指令退出规则，保留局部限制和直接链接。 |
+| 项目定义分层（PDS） | PBA 的双域与非目标、DGB 的阶段记录，交付状态见[建设历史](docs/PROJECT.md#建设历史) | 首次接入。按文档标准 §5 区分长期定义、当前建设和历史，保留原 Intake 和验收边界。 |
 
-提交形成后在 #15 关联准确候选及逐项结果。经同版独立审验和 Owner 接受后才更新对应有效值，从本页和 PROJECT 复读，合入后再核实主线。未验、失败或临时试用不替换旧值，受损项标明不可用，按授权恢复。PPG、EAF、BLD、ARG 暂缓，本次不涉及 Release 或重新初始化。原保护和在途任务约定不变。
+三项以 [PR #16](https://github.com/ranzuozhou/dgx-compute-platform/pull/16) 的[主线交付版](https://github.com/ranzuozhou/dgx-compute-platform/commit/9e809ead317a8446e9912f5ca6a26a5a968518b1)和[主线检查](https://github.com/ranzuozhou/dgx-compute-platform/actions/runs/52893431757)为验证依据。按 DPA #15 取回同版独审、独验与逐项接受记录。仅在 Owner 明确接受、登记合入且从主线 AGENTS 和 PROJECT 独立复读通过后，相应条款才生效。未验、失败或临时试用不替换旧值，受损项标明不可用，按授权恢复。PPG、EAF、BLD、ARG 暂缓，本次不涉及 Release 或重新初始化。原保护和在途任务约定不变。
 
-**DCP 自有机制（等效复用）**　沿用 [Windows 单一验收入口](README.md#从工作树复验)和 PROJECT 双摘要校验。[脚本](scripts/verify.mjs)与 [CI](.github/workflows/dgb.yml) 仅同步同一份文件的 SHA-256，不改变检查逻辑。历史依据见 [DGB · PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 和 [SAG · PR #14](https://github.com/ranzuozhou/dgx-compute-platform/pull/14)，本版结果另验。
+**DCP 自有机制（等效复用）**　沿用 [Windows 单一验收入口](README.md#从工作树复验)和 PROJECT 双摘要校验。[脚本](scripts/verify.mjs)与 [CI](.github/workflows/dgb.yml) 仅同步同一份文件的 SHA-256，不改变检查逻辑。历史依据见 [DGB · PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 和 [SAG · PR #14](https://github.com/ranzuozhou/dgx-compute-platform/pull/14)，本次双摘要和离线结果见上方主线检查。
 
 **项目边界与需求接收（PBG）**　仅下列条目采用 [MJ-AgentLab/spe-framework 源码](https://github.com/MJ-AgentLab/spe-framework/tree/94285c3151506db0b81b4d7cf16eb0b5e9f41f11) `94285c3151506db0b81b4d7cf16eb0b5e9f41f11`。路径相对该提交的检出根。审验与接受按 [PBA #8](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 合并版 `248c4ac6` 取回。
 
@@ -29,7 +29,7 @@
 | 存量 PROJECT | `EXECUTION_HANDBOOK.md` §2 存量接续、`standards/documentation/README.md` §5 和 `supporting-library/templates/PROJECT.md` 中的责任域、能力域及非目标。按 `supporting-library/skills/bootstrap-project/SKILL.md` 的旧稿规则手工补缺，保留工程选择和历史，不用 `--resume` 重算。 |
 | Intake | `EXECUTION_HANDBOOK.md` §3 的 Intake 步骤、`supporting-library/skills/intake-requirement/SKILL.md`、`standards/requirements/README.md` §2–3，按需使用 `supporting-library/templates/INTAKE.md`。 |
 
-下表的 `execute-task`、执行标准、文档维护等入口即使通过相对链接指向旧版 Intake 或 PROJECT 规则，也按上表从 PBG 检出读取对应条目。完成范围判断后回到通用版执行。Local EAC 按[专用入口](#local-eac-接续)取用。其余依赖均按通用版读取，包括 INTENT、DESIGN、PLAN 和授权规则。
+下表的 `execute-task`、执行标准、文档维护等入口即使通过相对链接指向旧版 Intake 或 PROJECT 规则，也按上表从 PBG 检出读取对应条目。完成范围判断后回到通用版执行。Local EAC 按[专用入口](#local-eac-接续)取用。已生效的 PAG、AGD、PDS 仅在上表所列范围内优先，其余依赖均按通用版读取，包括 INTENT、DESIGN、PLAN 和授权规则。
 
 接收请求时对照[责任域](docs/PROJECT.md#责任域治理者视角)与[能力域](docs/PROJECT.md#能力域消费者视角)。已有能力写明复用依据和差异。扩展能力列出现状、理由、依赖与验收变化，项目边界改变时交 Owner 审定。交叉、重复或越界时指出责任方与可复用结果。结论记回原任务，区分已验与计划，只暂停依赖未决取舍或授权的动作。职责归属不授予操作权限。
 
