@@ -51,7 +51,7 @@ $LASTEXITCODE
 
 [LAG 需求与变更](plans/LAG-lan-api-governance/INTENT.md)和[消费契约与回退步骤](plans/LAG-lan-api-governance/PLAN.md)说明指定客户端如何使用独立 Key。LAG 阶段仅验证一次拒绝未转发和一次获准短对话。入口未配置开机自启，未做现场恢复演练。
 
-**SAG #13 · 流式 API。** 现役网关在同一授权入口、同一模型上保留非流式 JSON，并支持 [`stream=true` 的 SSE 文本增量](plans/LAG-lan-api-governance/PLAN.md#sag-流式响应)。非流式兼容回归通过，真实 SSE 仅验收传输。探针因终态时间戳相同退出 1，未执行答案全文相等性检查。详见[验收范围与限制](plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)。AWI 应用接入另验。
+**SOT #17 · 流式输出与终态。** 现役网关保留显式参数 JSON，支持省略输出长度和思考开关的 SSE。按[消费契约](plans/LAG-lan-api-governance/PLAN.md#消费契约)区分完成、截断与失败。[现场限定验收](plans/LAG-lan-api-governance/PLAN.md#sot-现场验收)核实可见正文超过 128 token，保留开头两个换行的差异。[SAG #13 传输验收](plans/SAG-streaming-api-governance/ACCEPTANCE.md#ac05-现场结果与限制)保留原结论。AWI 应用接入另验。
 
 在 Node.js 22.18 和 OpenSSL 可用的工作树根运行 `node --test --test-reporter=tap --test-concurrency=1 lag/offline.test.mjs lag/lan.test.mjs`。29 项合成测试只用临时资源和回环连接，不连接真实服务。
 
