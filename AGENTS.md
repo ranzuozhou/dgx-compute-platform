@@ -20,7 +20,11 @@
 
 三项以 [PR #16](https://github.com/ranzuozhou/dgx-compute-platform/pull/16) 的[主线交付版](https://github.com/ranzuozhou/dgx-compute-platform/commit/9e809ead317a8446e9912f5ca6a26a5a968518b1)和[主线检查](https://github.com/ranzuozhou/dgx-compute-platform/actions/runs/52893431757)为验证依据。按 DPA #15 取回同版独审、独验与逐项接受记录。仅在 Owner 明确接受、登记合入且从主线 AGENTS 和 PROJECT 独立复读通过后，相应条款才生效。未验、失败或临时试用不替换旧值，受损项标明不可用，按授权恢复。PPG、EAF、BLD、ARG 暂缓，本次不涉及 Release 或重新初始化。原保护和在途任务约定不变。
 
-**DCP 自有机制（等效复用）**　沿用 [Windows 单一验收入口](README.md#从工作树复验)和 PROJECT 双摘要校验。[脚本](scripts/verify.mjs)与 [CI](.github/workflows/dgb.yml) 仅同步同一份文件的 SHA-256，不改变检查逻辑。历史依据见 [DGB · PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 和 [SAG · PR #14](https://github.com/ranzuozhou/dgx-compute-platform/pull/14)，本次双摘要和离线结果见上方主线检查。
+**DCP 自有机制（等效复用）**　沿用 [Windows 单一验收入口](README.md#从工作树复验)和 PROJECT 双摘要校验。[脚本](scripts/verify.mjs)与 [CI](.github/workflows/dgb.yml) 仅同步同一份文件的 SHA-256，不改变检查逻辑。历史依据见 [DGB · PR #2](https://github.com/ranzuozhou/dgx-compute-platform/pull/2) 和 [SAG · PR #14](https://github.com/ranzuozhou/dgx-compute-platform/pull/14)，DPA #15 的验证结果见上方主线检查，后续修订按对应任务和准确提交取回。
+
+**项目本地配置（LCG）· 待验收**　[DPA-02 #21](https://github.com/ranzuozhou/dgx-compute-platform/issues/21) 首次接入目标为 MJ-AgentLab/spe-framework v0.5.0 `7201d0f38d2eacc6b3a21d1f2a051ab8ec7a729b`。从 [PROJECT 配置导航](docs/PROJECT.md#项目本地配置)核对使用方和来源。仅选[项目本地配置](https://github.com/MJ-AgentLab/spe-framework/blob/7201d0f38d2eacc6b3a21d1f2a051ab8ec7a729b/standards/documentation/local-assets.md#项目本地配置)、[本地配置与 Git](https://github.com/MJ-AgentLab/spe-framework/blob/7201d0f38d2eacc6b3a21d1f2a051ab8ec7a729b/standards/execution/secrets-management.md#本地配置与-git)及 [project-adoption](https://github.com/MJ-AgentLab/spe-framework/blob/7201d0f38d2eacc6b3a21d1f2a051ab8ec7a729b/supporting-library/skills/project-adoption/SKILL.md) 中的配置复核步骤。位置、消费者或权限变化时重核受影响项。
+
+现行规则仍按通用版和项目原约定执行。按 #21 和准确提交取回同版独审、独验及 Owner 接受记录。仅在明确接受、登记合入并从主线 AGENTS 和 PROJECT 独立复读通过后，LCG 条款才在上述范围内优先。失败或缺证时保留原规则与绑定，受损项停用并按授权恢复。PAG、AGD、PDS 及 Local EAC 的固定范围不变。
 
 **项目边界与需求接收（PBG）**　仅下列条目采用 [MJ-AgentLab/spe-framework 源码](https://github.com/MJ-AgentLab/spe-framework/tree/94285c3151506db0b81b4d7cf16eb0b5e9f41f11) `94285c3151506db0b81b4d7cf16eb0b5e9f41f11`。路径相对该提交的检出根。审验与接受按 [PBA #8](https://github.com/ranzuozhou/dgx-compute-platform/pull/8) 合并版 `248c4ac6` 取回。
 

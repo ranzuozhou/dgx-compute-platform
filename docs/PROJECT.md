@@ -5,7 +5,7 @@
 | 项目属性 | 定义 |
 |---|---|
 | 项目与归属 | 个人项目 DGX Compute Platform，标识 DCP，目录与仓库短名 `dgx-compute-platform`。Owner 负责项目决策、授权和最终接受。 |
-| 项目描述 | 由 Windows 工程端管理 DGX Spark 上的共享算力，让多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
+| 项目描述 | DCP 是在 Windows 上管理 DGX Spark 共享算力的工程仓库，仓库本身不作为独立应用部署或启动。多个应用通过约定的 HTTP API 使用同一模型服务，减少重复部署和应用耦合。 |
 | 建设范围 | [当前建设](#2-本阶段纳入的需求)与[建设历史](#建设历史)分列。工程规则的现行版本与目标见[能力采用清单](../AGENTS.md#固定-spe-导航)。 |
 | 初始定义来源 | [MJ-AgentLab/spe-framework](https://github.com/MJ-AgentLab/spe-framework/tree/39d57f2f809dd75e05363a278208bfea5feb7cdc) 固定合并提交 `39d57f2f809dd75e05363a278208bfea5feb7cdc`。采用该版 `EXECUTION_HANDBOOK.md` §1、§3、`supporting-library/skills/bootstrap-project/SKILL.md` 与 `supporting-library/templates/PROJECT.md`。 |
 | 需求依据 | 2026-12-28 Owner 的 DCP/DGB 定义委托、`DGB-DESIGN-V0.1.md` 与 `DGB-PLAN-V0.1.md`。两份外部工作稿的原始字节摘要见同批定义回执。沿用已确认选择，工作稿本身不授予实施权限。 |
@@ -38,11 +38,13 @@ DCP 采用新项目启动路径。初始化纳入 DGB 范围，不另立初始�
 
 ### 当前建设
 
-[SOT #17 · 流式输出与终态修正](https://github.com/ranzuozhou/dgx-compute-platform/issues/17) 已通过 [PR #19](https://github.com/ranzuozhou/dgx-compute-platform/pull/19) 更新网关。[现场结果](../plans/LAG-lan-api-governance/PLAN.md#sot-现场验收)按 Owner 接受的 AC06 限定范围记录。文档与证据按同一运行版本核收，收尾决定由原任务记录。
-
-[DPA #15 · 算力平台工程能力采用](https://github.com/ranzuozhou/dgx-compute-platform/issues/15) 按 V0.1 范围修订工程治理入口。验收时从 AGENTS 和本文件打开同一份[固定 SPE 导航](../AGENTS.md#固定-spe-导航)，核对现行规则、拟用条款和验证依据，从能力域追溯交付限制。对同一候选独立审验，进度和接受决定由原任务记录。保留现有保护，不变更运行资产或服务，不授予访问、调用或运维权限。
+**[DPA-02 #21 · 工程能力增量采用](https://github.com/ranzuozhou/dgx-compute-platform/issues/21)。** 补齐[项目本地配置](#项目本地配置)的无值指引，按[固定 SPE 导航](../AGENTS.md#固定-spe-导航)核对适用范围和生效条件。保留原有保护、历史证据及运行边界，不授予服务访问、调用或运维权限。
 
 ### 建设历史
+
+**[SOT #17 · 流式输出与终态修正](https://github.com/ranzuozhou/dgx-compute-platform/issues/17#issuecomment-8246183619) 已限定验收并收尾。** [PR #19](https://github.com/ranzuozhou/dgx-compute-platform/pull/19) 更新网关，[PR #20](https://github.com/ranzuozhou/dgx-compute-platform/pull/20) 同步契约。Owner 接受的 [AC06 现场结果](../plans/LAG-lan-api-governance/PLAN.md#sot-现场验收)保留两个前导换行的差异。未验范围见原记录，既往调用额度已用完。
+
+**[DPA #15 · 算力平台工程能力采用](https://github.com/ranzuozhou/dgx-compute-platform/issues/15#issuecomment-8244124067) 已接受并收尾。** [PR #16](https://github.com/ranzuozhou/dgx-compute-platform/pull/16) 完成入口与项目定义分层，[PR #18](https://github.com/ranzuozhou/dgx-compute-platform/pull/18) 登记生效范围。PAG、AGD、PDS 的限定条款见[唯一能力清单](../AGENTS.md#固定-spe-导航)。
 
 **[SAG #13 · 流式 API 支持](https://github.com/ranzuozhou/dgx-compute-platform/issues/13) 已交付并收尾。** [PR #14](https://github.com/ranzuozhou/dgx-compute-platform/pull/14) 已合入 `main`（`981adaef50c35a7c42beb0339603a77cd7944f67`）。AC06、AC07 已完成，交付经独立复验和 Owner 接受。[实施计划](../plans/SAG-streaming-api-governance/PLAN.md)和[验收清单](../plans/SAG-streaming-api-governance/ACCEPTANCE.md)中的进度仅反映合并前状态。
 
@@ -122,6 +124,21 @@ SCS 沿用 DGB 的上述分工。Dot 核实角色与实际权限，Main 按 Work
 - [README](../README.md) 与 [AGENTS](../AGENTS.md) 指向本文件和[工程宪法草案](CONSTITUTION.md)，分别维护阶段选择与长期原则。Agent 从 AGENTS 定位固定版规则和 Skill。实例、配置和证据留在目标侧。
 - 简单任务记录在 Issue。复杂工作按 `plans/<Work-ID>-<slug>/` 维护唯一工作目录。DGB 经批准纳入 DESIGN、PLAN，按需引用 INTENT、SPEC 或 REPORT。[DGB 计划](../plans/DGB-dgx-governance-bootstrap/PLAN.md)关联实际 Issue 和 PR。Main 通过受控索引交接批次与回执。无材料不建空目录。
 - Windows 工作树提供一个受控验收入口。DGB 仅接收离线合成用例，输出可复核报告与退出码。SCS 在[同一入口](../README.md#共享服务验证)分离离线自测和获准的真实检查。
+
+### 项目本地配置
+
+Owner 核准来源和用途，Main 按使用方交接无值引用。实际路径和配置值留在受控环境。宿主机工具、系统信任和共享证书由原责任方管理。凭据留在原受控来源，不读取、复制或记录秘密值及其摘要。
+
+| 使用方 | 来源与验证边界 |
+|---|---|
+| Windows [离线验收](../README.md#从工作树复验) | 只用合成输入。网关测试使用临时测试证书，不依赖真实客户端资料。 |
+| Windows [SCS 检查](../README.md#共享服务验证) | 真实模式只从当前进程读取 `SCS_LOCAL_PORT`，缺失或无效即停。原委托已失效，访问条件见[授权依据](#授权依据)。 |
+| Windows [LAG 验收客户端](../plans/LAG-lan-api-governance/PLAN.md#消费契约) | 原客户端的树外受控目录保存项目连接参数与信任证书。SAG、SOT 验收曾复用，当前有效性及长期使用需求待核。保留原件和历史引用，再次使用前须核实来源、目标、证书有效性及当次授权。 |
+| DGX 上的 [LAG 网关](../lag/serve.mjs)和 [vLLM 服务](../deploy/README.md) | 运行配置由服务端管理。网关从指定目录核对配置、证书和私有材料。[Compose 定义](../deploy/compose.yaml)用于 DGX 端部署，显式指定 `DCP_RUNTIME_DIR`，按部署说明复核挂载与权限。现场操作另核授权。 |
+
+当前未建共享配置根。确需跨树复用时，先核实消费者和权限，优先沿用合格的已有来源。项目专属非敏感配置或 CA 公共证书需要新位置时，可单独核准项目容器内与主线工作树并列的 `_local-config/`。核实真实路径和链接，确保与工作树、Git 管理区、[EAC](#工程资产中心eac) 和待回收区互不包含。EAC 的绑定和风险接受不覆盖配置根。
+
+逐树显式引用同一来源，核对 Git 忽略规则、索引和暂存范围。用合成材料从实际入口复核文件身份。缺少必需引用、路径不存在或材料无效时必须报错，不回退到其他副本或系统信任。冲突时保留原绑定并暂停依赖操作。迁移、改权和处置另核授权。
 
 ### 工程资产中心（EAC）
 
